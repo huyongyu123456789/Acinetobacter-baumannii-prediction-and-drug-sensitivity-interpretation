@@ -1,5 +1,45 @@
 # Changelog
 
+## v1.5.1 — Split Chinese/English Word Report Edition (2026-06-27)
+
+- Updated `interpret_microbiology_report.py` to generate two standalone Word reports by default: `*_chinese_report.docx` and `*_english_report.docx`.
+- Added `--docx-mode {split,bilingual,all,none}`. The default is `split`; `all` writes Chinese, English, and legacy bilingual DOCX reports; `none` disables DOCX generation.
+- Kept the bilingual Markdown report and all CSV outputs unchanged.
+- Refined Word-report wording so candidate antimicrobial agents and combinations are presented as research/clinical-review candidates, not prescriptions or patient-specific dosing.
+- Added language-specific executive summaries for the best report-supported single agent, best model-suggested candidate requiring MIC confirmation, and best combination candidate for in-vitro validation.
+- Model binaries were not retrained or replaced in this update.
+
+## v1.5.0 — Word Report and Best Candidate Therapy Review Edition (2026-06-27)
+
+- Added automatic bilingual Word report output (`*_bilingual_report.docx`) from microbiology report interpretation.
+- Added a most-suitable-candidate summary that separates report-supported single-agent candidates from model-suggested candidates requiring MIC confirmation.
+- Added best-supported combination selection for in-vitro validation using an adjusted recommendation score that penalizes missing MICs and I/R components.
+- Expanded therapy-candidate outputs to include concise single-agent and combination ranking tables suitable for Word reports.
+- Kept all therapy outputs explicitly research/clinical-review only: no patient-specific dosing, no prescription recommendation, and no claim of true checkerboard/FICI, time-kill, PK/PD, or clinical efficacy.
+
+## v1.4.0 — Report Interpretation and Research Therapy-Candidate Edition (2026-06-27)
+
+Adds a Bio-ab microbiology-report interpretation layer plus research-only candidate-agent and combination-concentration guidance. This version is intended for AST interpretation, candidate prioritization, and in-vitro validation planning; it does not provide patient dosing or clinical treatment recommendations.
+
+### New features
+
+- Added `interpret_microbiology_report.py` for AST text/CSV parsing and optional report-image OCR.
+- Added phenotype-to-genotype inference using `reference/bioab_gene_state_rs_rates.tsv`.
+- Added automatic model-input generation from extracted AST reports.
+- Added bilingual Chinese/English Markdown report generation.
+- Added research-only single-agent candidate ranking with MIC-based in-vitro concentration guidance.
+- Added research-only combination candidate ranking with component-level in-vitro concentration guidance.
+- New outputs: `*_agent_recommendations.csv` and `*_combo_recommendations.csv`.
+- Added `sample_report_text.txt`, `docs/REPORT_INTERPRETATION.md`, `requirements-ocr.txt`, `run_report_interpretation.sh`, and `run_report_interpretation.ps1`.
+- Updated `verify_install.py` to check the report-interpretation module.
+
+### Notes
+
+- OCR is optional and requires additional dependencies plus a system Tesseract installation with Chinese language data.
+- Phenotype-to-genotype inference is a Bio-ab prior-based research estimate, not molecular confirmation.
+- The module does not replace phenotypic AST, carbapenemase testing, breakpoint interpretation, or clinical judgment.
+
+
 ### Test/CI speed optimization
 
 - Added `pytest.ini` with a default fast test profile that excludes model-heavy `slow` tests.

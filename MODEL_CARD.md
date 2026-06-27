@@ -2,7 +2,7 @@
 
 ## Model Summary
 
-This package contains pretrained XGBoost classifiers for predicting antimicrobial resistance in *Acinetobacter baumannii* across 10 antibiotics. **Version 1.2.0** is the current public release, adding standardized explanation fields, a combination-therapy exploratory layer, comprehensive tests with CI, and reference-table reorganization. Version 1.1.0 was the previous stable baseline.
+This package contains pretrained XGBoost classifiers for predicting antimicrobial resistance in *Acinetobacter baumannii* across 10 antibiotics. **Version 1.5.1** is the current public release, adding standardized explanation fields, a combination-therapy exploratory layer, comprehensive tests with CI, and reference-table reorganization. Version 1.1.0 was the previous stable baseline.
 
 ## Included Model Families
 
@@ -76,13 +76,18 @@ These are 5-fold stratified cross-validation AUC estimates from the original tra
 
 - Original pretrained model files: retained unchanged from v1.1.
 - Bio-ab reference tables: derived from `F:\Bio-ab\01_Data_Tables_Analysis\data`.
-- Model binaries were not retrained in v1.2.0.
-- `predict_amr.py` was updated to version 1.2.0 with standardized explanation fields, combination-therapy exploratory layer, hardened input validation, and reference-table reorganization.
+- Model binaries were not retrained in v1.5.1.
+- `predict_amr.py` was updated to version 1.4.0 with standardized explanation fields, combination-therapy exploratory layer, hardened input validation, and reference-table reorganization.
 
 ## Public Database Monitoring
 
-Version 1.2.0 includes a cadence-aware monitor for BV-BRC, NCBI Pathogen Detection / NDARO-related resources, PubMLST, CARD, AMRFinderPlus, and BacWGSTdb. Daily database checks and weekly summaries are allowed, but model binaries are not automatically retrained or replaced. Retraining is staged only through a manual update-review queue when configured thresholds are reached or key reference databases change.
+Version 1.5.1 includes a cadence-aware monitor for BV-BRC, NCBI Pathogen Detection / NDARO-related resources, PubMLST, CARD, AMRFinderPlus, and BacWGSTdb. Daily database checks and weekly summaries are allowed, but model binaries are not automatically retrained or replaced. Retraining is staged only through a manual update-review queue when configured thresholds are reached or key reference databases change.
 
 ## Database Update Governance
 
 Public database updates are handled by a cadence-aware monitor. Model replacement remains a controlled process requiring data cleaning, phenotype harmonisation, AMR re-annotation, MLST assignment, feature-table rebuilding, external validation, calibration review, and manual approval.
+
+
+## Report interpretation layer
+
+Version 1.5.1 adds a research-use report interpretation layer that extracts AST entries from text/optional OCR, infers likely Bio-ab gene states from observed S/I/R phenotypes, generates model input, and writes a Chinese and English standalone interpretation reports. This layer is not a retrained model and does not provide molecular confirmation.

@@ -17,6 +17,18 @@ env/
 predictions_*.csv
 *_predictions.csv
 
+# Local/generated report interpretation outputs
+*_bilingual_report.md
+*_chinese_report.docx
+*_english_report.docx
+*_bilingual_report.docx
+*_agent_recommendations.csv
+*_combo_recommendations.csv
+*_genotype_inference.csv
+*_extracted_ast.csv
+*_model_input.csv
+*_ocr_or_input_text.txt
+
 # Database monitor runtime outputs
 reports/*.json
 reports/*.md

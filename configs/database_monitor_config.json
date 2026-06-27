@@ -1,5 +1,5 @@
 {
-  "monitor_version": "1.2.0",
+  "monitor_version": "1.4.0",
   "organism": "Acinetobacter baumannii",
   "default_timeout_seconds": 30,
   "max_bytes_for_hash": 2000000,

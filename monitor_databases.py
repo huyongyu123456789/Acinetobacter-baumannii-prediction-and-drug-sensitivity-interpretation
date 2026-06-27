@@ -36,7 +36,7 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "1.2.0"
+VERSION = "1.4.0"
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CONFIG = ROOT / "configs" / "database_monitor_config.json"
 DEFAULT_STATE = ROOT / ".database_monitor_state.json"

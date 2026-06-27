@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the A. baumannii AMR prediction tool installation (v1.2.0)."""
+"""Verify the A. baumannii AMR prediction tool installation (v1.5.0)."""
 
 from __future__ import annotations
 
@@ -14,12 +14,15 @@ REQUIRED_PACKAGES = ["pandas", "numpy", "joblib", "xgboost", "sklearn"]
 REQUIRED_FILES = [
     "predict_amr.py",
     "monitor_databases.py",
+    "interpret_microbiology_report.py",
     "verify_install.py",
     "sample_input.csv",
     "sample_with_genomics.csv",
     "sample_new_agents.csv",
     "sample_combination_therapy.csv",
+    "sample_report_text.txt",
     "requirements.txt",
+    "requirements-ocr.txt",
     # Required runtime reference tables
     "reference/bioab_gene_state_rs_rates.tsv",
     "reference/bioab_state_stratified_rs_rates.tsv",
@@ -31,6 +34,8 @@ REQUIRED_FILES = [
     "docs/COMBINATION_THERAPY_EXTENSION.md",
     "docs/DATABASE_MONITORING.md",
     "docs/BIOAB_IMPROVEMENT.md",
+    "docs/REPORT_INTERPRETATION.md",
+    "docs/THERAPY_CANDIDATE_GUIDANCE.md",
     # Run scripts
     "run_example.sh",
     "run_example.ps1",
@@ -44,6 +49,8 @@ REQUIRED_FILES = [
     "run_weekly_summary.ps1",
     "run_monthly_update_review.sh",
     "run_monthly_update_review.ps1",
+    "run_report_interpretation.sh",
+    "run_report_interpretation.ps1",
     # Configs and CI
     "configs/database_monitor_config.json",
     ".github/workflows/database-monitor.yml",
@@ -132,7 +139,7 @@ def check_optional_research_context() -> bool:
 
 def check_syntax() -> bool:
     ok = True
-    for script in ["predict_amr.py", "monitor_databases.py", "verify_install.py"]:
+    for script in ["predict_amr.py", "monitor_databases.py", "interpret_microbiology_report.py", "verify_install.py"]:
         target = ROOT / script
         try:
             py_compile.compile(str(target), doraise=True)
@@ -161,6 +168,7 @@ def main() -> int:
         print("Bio-ab demo: python predict_amr.py --input sample_with_genomics.csv --output sample_predictions_bioab.csv --bioab-context")
         print("New-agent demo: python predict_amr.py --input sample_new_agents.csv --output sample_new_agent_predictions.csv --bioab-context --new-agents")
         print("Combination-therapy demo: python predict_amr.py --input sample_combination_therapy.csv --output sample_combo_predictions.csv --bioab-context --combination-therapy")
+        print("Report interpretation demo: python interpret_microbiology_report.py --text-file sample_report_text.txt --output-prefix report_demo")
         print("Database monitor demo: python monitor_databases.py --mode daily --no-network")
         print("Test suite: python -m pytest tests/ -v")
         return 0

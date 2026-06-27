@@ -1,0 +1,5 @@
+# Optional OCR dependencies for interpret_microbiology_report.py --image
+# A system Tesseract installation is also required; install Chinese language data for best results.
+Pillow>=10.0.0
+pytesseract>=0.3.10
+opencv-python-headless>=4.8.0

@@ -95,3 +95,25 @@ Every prediction output includes:
 - `bias_flag`: none / geography_dominant / temporal_dominant
 
 These are informative heuristics, not SHAP values.
+
+
+## Report interpretation demo
+
+```bash
+python interpret_microbiology_report.py --text-file sample_report_text.txt --output-prefix report_demo
+```
+
+Default report outputs:
+
+```text
+report_demo_bilingual_report.md
+report_demo_chinese_report.docx
+report_demo_english_report.docx
+```
+
+For image OCR, install optional OCR dependencies and system Tesseract first:
+
+```bash
+pip install -r requirements-ocr.txt
+python interpret_microbiology_report.py --image report.jpg --output-prefix report_photo
+```

@@ -2,7 +2,7 @@
 """
 predict_amr.py — A. baumannii AMR Prediction Command-Line Tool
 
-Version 1.2.0 adds optional exploratory new/secondary antibiotic outputs.
+Version 1.4.0 adds report interpretation support while retaining optional exploratory new/secondary antibiotic outputs.
 The original pretrained XGBoost models are retained without modification. New-agent
 outputs are clearly labelled as rule-based risk estimates, not retrained models.
 """
@@ -24,7 +24,7 @@ import pandas as pd
 
 warnings.filterwarnings("ignore")
 
-VERSION = "1.2.0"
+VERSION = "1.4.0"
 
 # Runtime caches make repeated in-process predictions and tests much faster.
 # CLI behavior is unchanged because each command starts a new Python process.

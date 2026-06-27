@@ -2,25 +2,25 @@
 
 ## 中文
 
-本仓库是面向 **鲍曼不动杆菌 Acinetobacter baumannii** 的抗菌药物耐药性预测、药敏结果辅助解读与公共数据库监测项目。Version 1.2.0 是 GitHub 可测试发布版，支持基础 AMR 预测、Bio-ab 上下文增强、新型抗生素探索性风险评分、联合药敏探索性预测、公共数据库监测和 GitHub Actions 自动测试。
+本仓库是面向 **鲍曼不动杆菌 Acinetobacter baumannii** 的抗菌药物耐药性预测、药敏结果辅助解读、微生物报告解读与公共数据库监测项目。Version 1.5.1 是 Split Word Reports Edition，在既有 AMR 预测、Bio-ab 上下文增强、新型抗生素探索性评分、联合药敏探索性排序和数据库监测基础上，新增报告解读后的中文 Word 与英文 Word 独立输出。
 
-本版本将 `predict_amr.py`、`monitor_databases.py`、README、MODEL_CARD、QUICKSTART 和 CHANGELOG 中的版本信息统一为 Version 1.2.0，并新增 `pytest.ini`、`requirements-dev.txt`、`.github/workflows/ci.yml`、`.github/workflows/database-monitor.yml` 等 GitHub 测试与持续集成文件。默认 CI 运行快速测试，慢速完整模型测试保留为手动运行。
+本版本支持从文本报告或可选 OCR 流程中提取 AST 信息，进行 Bio-ab 表型到基因型推断，生成模型输入、模型预测、候选单药排序、候选联合用药排序、体外验证浓度提示，并输出 Markdown、CSV、中文 Word 和英文 Word 报告。新增 `--docx-mode` 参数，可选择 `split`、`bilingual`、`all` 或 `none`。
 
-本项目适用于科研分析、教学演示、模型验证、公共数据库持续监测和临床决策支持探索。预测结果、新型抗生素评分、联合药敏评分和数据库监测报告不能替代标准药敏试验、当地耐药监测数据、医院抗菌药物管理策略或临床医生判断。
+本项目适用于科研分析、教学演示、微生物报告解读、病例讨论、GitHub 项目展示和英文汇报材料准备。所有候选抗生素、联合方案和体外浓度提示均仅用于科研分析与体外实验设计参考，不能替代临床药敏试验、MIC 复核、PK/PD 评估、感染科或临床药学判断。
 
 ## English
 
-This repository provides an antimicrobial resistance prediction, drug-susceptibility interpretation, and public database monitoring system for **Acinetobacter baumannii**. Version 1.2.0 is a GitHub-testable release that supports baseline AMR prediction, Bio-ab contextual enhancement, exploratory new-agent risk scoring, exploratory combination-therapy scoring, public database monitoring, and GitHub Actions CI.
+This repository provides an antimicrobial resistance prediction, drug-susceptibility interpretation, microbiology-report interpretation, and public database monitoring system for **Acinetobacter baumannii**. Version 1.5.1 is the Split Word Reports Edition. It adds separate Chinese and English Word report outputs after report interpretation while preserving AMR prediction, Bio-ab contextual enhancement, exploratory new-agent scoring, exploratory combination-therapy ranking, and database monitoring.
 
-This release standardizes version metadata across `predict_amr.py`, `monitor_databases.py`, README, MODEL_CARD, QUICKSTART, and CHANGELOG. It also adds GitHub-ready testing files including `pytest.ini`, `requirements-dev.txt`, `.github/workflows/ci.yml`, and `.github/workflows/database-monitor.yml`. Fast tests run by default in CI, while slow full-model integration tests remain available for manual release checks.
+The report interpreter can extract AST information from text reports or optional OCR workflows, infer Bio-ab phenotype-to-genotype context, generate model inputs and predictions, rank candidate single agents and combinations, provide in-vitro validation concentration hints, and output Markdown, CSV, Chinese Word, and English Word reports. The new `--docx-mode` option supports `split`, `bilingual`, `all`, and `none`.
 
-This project is intended for research analysis, teaching, model validation, continuous public database monitoring, and exploratory clinical decision support. Predictions, new-agent scores, combination-therapy scores, and monitoring reports should not replace standard antimicrobial susceptibility testing, local antibiograms, antimicrobial stewardship policies, or professional clinical judgment.
+This project is intended for research analysis, teaching, microbiology-report interpretation, case discussion, GitHub demonstration, and English presentation material preparation. Candidate antibiotics, combinations, and concentration hints are research-only and must not replace clinical AST, MIC confirmation, PK/PD assessment, infectious disease consultation, clinical pharmacy review, or clinician judgment.
 
 ## Suggested GitHub About
 
 **Description:**
 
-Version 1.2.0 GitHub-testable AMR prediction, drug-sensitivity interpretation, Bio-ab contextual scoring, combination-therapy exploration, and database monitoring tool for Acinetobacter baumannii.
+Version 1.5.1 AMR prediction and microbiology-report interpretation tool for Acinetobacter baumannii, with separate Chinese/English Word reports, Bio-ab inference, candidate therapy ranking, and database monitoring.
 
 **Topics:**
 
@@ -28,10 +28,12 @@ Version 1.2.0 GitHub-testable AMR prediction, drug-sensitivity interpretation, B
 - `antimicrobial-resistance`
 - `amr`
 - `drug-sensitivity`
+- `microbiology`
+- `word-report`
+- `docx`
 - `database-monitoring`
 - `github-actions`
 - `pytest`
 - `machine-learning`
 - `xgboost`
 - `bioinformatics`
-- `clinical-microbiology`

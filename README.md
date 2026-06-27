@@ -1,23 +1,25 @@
 # *Acinetobacter baumannii* AMR Prediction Tool
 
-**Version 1.2.0** — Public release
+**Version 1.5.1** — Report Interpretation and Research Therapy-Candidate Edition
 
-A command-line machine-learning tool for predicting antimicrobial resistance in *Acinetobacter baumannii* isolates using isolate metadata and pretrained XGBoost models, with optional Bio-ab contextual calibration, new-agent exploratory scoring, combination-therapy exploratory scoring, and cadence-aware public database monitoring.
+A command-line machine-learning tool for predicting antimicrobial resistance in *Acinetobacter baumannii* isolates using isolate metadata and pretrained XGBoost models, with optional Bio-ab contextual calibration, new-agent exploratory scoring, combination-therapy exploratory scoring, cadence-aware public database monitoring, and bilingual microbiology-report interpretation from AST text/optional OCR, and research-only candidate agent/combination concentration guidance.
 
-See also: [`VERSION_1_2_0_RELEASE_NOTES.md`](VERSION_1_2_0_RELEASE_NOTES.md), [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md), and [`docs/GITHUB_TESTING.md`](docs/GITHUB_TESTING.md).
+See also: [`VERSION_1_5_1_RELEASE_NOTES.md`](VERSION_1_5_1_RELEASE_NOTES.md), [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md), and [`docs/WORD_REPORT_OUTPUT.md`](docs/WORD_REPORT_OUTPUT.md).
 
 ## Version History
 
-- **v1.2.0** (current): Enhanced public release with explanation fields, combination-therapy layer, new-agent rules, database monitoring, tests, and CI.
+- **v1.5.1** (current): Adds microbiology report/photo interpretation, AST extraction, phenotype-to-genotype inference, bilingual Markdown plus separate Chinese/English Word report generation, model-input generation, and research-only single-agent/combination candidate concentration guidance.
+- **v1.2.0**: Enhanced GitHub-testable release with explanation fields, combination-therapy layer, new-agent rules, database monitoring, tests, and CI.
 - **v1.1.0** (previous baseline): Metadata-only XGBoost prediction with Bio-ab context layer.
 
 **v2.0** is reserved for a future release with fully retrained genomic-feature models and external validation.
 
 ## What Is Included
 
-- `predict_amr.py`: command-line prediction entrypoint (v1.2.0).
-- `monitor_databases.py`: cadence-aware public-database monitor (v1.2.0).
+- `predict_amr.py`: command-line prediction entrypoint (v1.5.1).
+- `monitor_databases.py`: cadence-aware public-database monitor (v1.5.1).
 - `verify_install.py`: installation and package-integrity check.
+- `interpret_microbiology_report.py`: AST report/photo interpreter with Bio-ab phenotype-to-genotype inference, separate Chinese/English Word output, bilingual Markdown output, and research-only therapy-candidate/concentration guidance.
 - `models/v2_imputed/`: recommended pretrained models using metadata plus OXA/NDM probability imputation.
 - `models/v2_meta/`: metadata-only pretrained models.
 - `reference/`: required runtime reference tables (Bio-ab R/S rates, genotype risk, new-agent priors, combination-therapy priors).
@@ -25,8 +27,8 @@ See also: [`VERSION_1_2_0_RELEASE_NOTES.md`](VERSION_1_2_0_RELEASE_NOTES.md), [`
 - `tests/`: comprehensive test suite (78 tests).
 - `.github/workflows/ci.yml`: CI workflow (tests + compile checks).
 - `.github/workflows/database-monitor.yml`: daily database monitor workflow.
-- Sample inputs: `sample_input.csv`, `sample_with_genomics.csv`, `sample_new_agents.csv`, `sample_combination_therapy.csv`.
-- Documentation: `docs/BIOAB_IMPROVEMENT.md`, `docs/NEW_AGENT_EXTENSION.md`, `docs/COMBINATION_THERAPY_EXTENSION.md`, `docs/DATABASE_MONITORING.md`.
+- Sample inputs: `sample_input.csv`, `sample_with_genomics.csv`, `sample_new_agents.csv`, `sample_combination_therapy.csv`, `sample_report_text.txt`.
+- Documentation: `docs/BIOAB_IMPROVEMENT.md`, `docs/NEW_AGENT_EXTENSION.md`, `docs/COMBINATION_THERAPY_EXTENSION.md`, `docs/DATABASE_MONITORING.md`, `docs/REPORT_INTERPRETATION.md`, `docs/THERAPY_CANDIDATE_GUIDANCE.md`.
 
 ## Install
 
@@ -89,6 +91,22 @@ python predict_amr.py \
   --output sample_predictions_combination_therapy.csv \
   --bioab-context --combination-therapy
 ```
+
+## Report Interpretation + Candidate Guidance Demo
+
+```bash
+python interpret_microbiology_report.py --text-file sample_report_text.txt --output-prefix report_demo
+```
+
+Default report outputs:
+
+```text
+report_demo_bilingual_report.md
+report_demo_chinese_report.docx
+report_demo_english_report.docx
+```
+
+This generates extracted AST, phenotype-to-genotype inference, model input, model predictions, bilingual report, single-agent candidate ranking, and combination candidate ranking. The candidate and concentration outputs are for research/in-vitro validation planning only and are not clinical dosing recommendations.
 
 ## All Layers Together
 

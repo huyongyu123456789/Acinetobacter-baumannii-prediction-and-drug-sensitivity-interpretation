@@ -42,7 +42,7 @@ jobs:
 
       - name: Compile Python files
         run: |
-          python -m py_compile predict_amr.py monitor_databases.py verify_install.py
+          python -m py_compile predict_amr.py monitor_databases.py interpret_microbiology_report.py verify_install.py
           python -m py_compile tests/*.py
 
       - name: Verify package integrity
