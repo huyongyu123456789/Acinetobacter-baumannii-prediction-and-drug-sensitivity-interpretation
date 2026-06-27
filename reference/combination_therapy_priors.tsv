@@ -1,0 +1,9 @@
+combo_id	label	component_a	component_b	guideline_source	scoring_base	notes
+sul_col	sulbactam + colistin	sulbactam	colistin	IDSA 2024 / ESCMID 2022	Bliss: r_sul x r_col	Backbone for CRAB when sulbactam susceptibility uncertain. Sulbactam proxied by ampicillin_sulbactam model probability.
+fdc_col	cefiderocol + colistin	cefiderocol	colistin	IDSA 2024	Bliss: r_fdc x r_col	For difficult CRAB; cefiderocol backbone + polymyxin. MBL marker adjusts cefiderocol upward x1.15.
+tgc_col	tigecycline + colistin	tigecycline	colistin	ESCMID 2022	Bliss: r_tgc x r_col	Alternative polymyxin-based backbone. tetX adjusts tigecycline upward x2.0.
+sul_tgc	sulbactam + tigecycline	sulbactam	tigecycline	ESCMID 2022	Bliss: r_sul x r_tgc	Polymyxin-sparing option. OXA marker adjusts sulbactam upward x1.2.
+fdc_sul	cefiderocol + sulbactam	cefiderocol	sulbactam	IDSA 2024	Bliss: r_fdc x r_sul	Cefiderocol + sulbactam backbone. MBL adjusts cefiderocol upward x1.15.
+mem_sul	meropenem + sulbactam	meropenem	sulbactam	ESCMID 2022	Bliss: r_mem x r_sul	High-dose sulbactam + carbapenem when carbapenem may retain activity. OXA adjusts meropenem upward x1.15.
+fdc_tgc	cefiderocol + tigecycline	cefiderocol	tigecycline	IDSA 2024	Bliss: r_fdc x r_tgc	For MBL-producing CRAB where colistin is not an option. MBL adjusts cefiderocol upward x1.15.
+suldur_col	sulbactam-durlobactam + colistin	sulbactam_durlobactam	colistin	IDSA 2024	Bliss: r_suldur x r_col	SUL-DUR backbone + colistin for MBL-positive CRAB. MBL adjusts SUL-DUR strongly upward x2.0; OXA adjusts SUL-DUR downward x0.5 (durlobactam restores vs OXA).

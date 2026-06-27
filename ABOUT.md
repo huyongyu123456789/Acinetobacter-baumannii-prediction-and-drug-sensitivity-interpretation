@@ -2,25 +2,25 @@
 
 ## 中文
 
-本仓库是一个面向**鲍曼不动杆菌 Acinetobacter baumannii** 的抗菌药物耐药性预测、药敏结果辅助解读与公共数据库监测项目。项目提供预训练机器学习模型、命令行批量预测工具、Bio-ab 上下文校准参考表、公共数据库监测脚本、科研复现代码、分析结果、图表和报告，可帮助研究人员或临床微生物相关人员快速评估分离株对常用抗菌药物的潜在耐药风险。
+本仓库是面向 **鲍曼不动杆菌 Acinetobacter baumannii** 的抗菌药物耐药性预测、药敏结果辅助解读与公共数据库监测项目。Version 1.2.0 是 GitHub 可测试发布版，支持基础 AMR 预测、Bio-ab 上下文增强、新型抗生素探索性风险评分、联合药敏探索性预测、公共数据库监测和 GitHub Actions 自动测试。
 
-Version 1.1 是“数据库监测与模型更新审核版”。该版本新增每日数据库监测、每周数据变化汇总、每月或触发式模型更新审核和人工确认后再重训的安全机制。系统可以追踪 NCBI Pathogen Detection / NDARO、BV-BRC、CARD、PubMLST、AMRFinderPlus 和 BacWGSTdb 等公共资源的变化，并在满足阈值时生成模型更新审核队列。
+本版本将 `predict_amr.py`、`monitor_databases.py`、README、MODEL_CARD、QUICKSTART 和 CHANGELOG 中的版本信息统一为 Version 1.2.0，并新增 `pytest.ini`、`requirements-dev.txt`、`.github/workflows/ci.yml`、`.github/workflows/database-monitor.yml` 等 GitHub 测试与持续集成文件。默认 CI 运行快速测试，慢速完整模型测试保留为手动运行。
 
-本项目适用于科研分析、教学演示、模型验证、公共数据库持续监测和临床决策支持探索。预测结果和监测报告不能替代标准药敏试验、当地耐药监测数据、医院抗菌药物管理策略或临床医生判断。
+本项目适用于科研分析、教学演示、模型验证、公共数据库持续监测和临床决策支持探索。预测结果、新型抗生素评分、联合药敏评分和数据库监测报告不能替代标准药敏试验、当地耐药监测数据、医院抗菌药物管理策略或临床医生判断。
 
 ## English
 
-This repository provides an antimicrobial resistance prediction, drug-susceptibility interpretation, and public database monitoring system for **Acinetobacter baumannii**. It includes pretrained machine-learning models, a command-line batch prediction tool, Bio-ab contextual calibration references, public database monitoring scripts, research reproducibility code, analysis outputs, figures, and reports. The project is designed to help researchers and clinical microbiology users rapidly assess potential resistance risks for common antibiotics.
+This repository provides an antimicrobial resistance prediction, drug-susceptibility interpretation, and public database monitoring system for **Acinetobacter baumannii**. Version 1.2.0 is a GitHub-testable release that supports baseline AMR prediction, Bio-ab contextual enhancement, exploratory new-agent risk scoring, exploratory combination-therapy scoring, public database monitoring, and GitHub Actions CI.
 
-Version 1.1 is the Database Monitoring and Model Update Review Edition. It adds daily database monitoring, weekly update summaries, monthly or trigger-based model update review, and a safety mechanism requiring manual confirmation before retraining or replacing models. The system can track changes in NCBI Pathogen Detection / NDARO, BV-BRC, CARD, PubMLST, AMRFinderPlus, and BacWGSTdb, then generate a model update review queue when configured thresholds are met.
+This release standardizes version metadata across `predict_amr.py`, `monitor_databases.py`, README, MODEL_CARD, QUICKSTART, and CHANGELOG. It also adds GitHub-ready testing files including `pytest.ini`, `requirements-dev.txt`, `.github/workflows/ci.yml`, and `.github/workflows/database-monitor.yml`. Fast tests run by default in CI, while slow full-model integration tests remain available for manual release checks.
 
-This project is intended for research analysis, teaching, model validation, continuous public database monitoring, and exploratory clinical decision support. Predictions and monitoring reports should not replace standard antimicrobial susceptibility testing, local antibiograms, antimicrobial stewardship policies, or professional clinical judgment.
+This project is intended for research analysis, teaching, model validation, continuous public database monitoring, and exploratory clinical decision support. Predictions, new-agent scores, combination-therapy scores, and monitoring reports should not replace standard antimicrobial susceptibility testing, local antibiograms, antimicrobial stewardship policies, or professional clinical judgment.
 
 ## Suggested GitHub About
 
 **Description:**
 
-Version 1.1 AMR prediction, drug-sensitivity interpretation, and database monitoring framework for Acinetobacter baumannii | 鲍曼不动杆菌耐药性预测、药敏辅助解读与数据库监测框架
+Version 1.2.0 GitHub-testable AMR prediction, drug-sensitivity interpretation, Bio-ab contextual scoring, combination-therapy exploration, and database monitoring tool for Acinetobacter baumannii.
 
 **Topics:**
 
@@ -29,7 +29,8 @@ Version 1.1 AMR prediction, drug-sensitivity interpretation, and database monito
 - `amr`
 - `drug-sensitivity`
 - `database-monitoring`
-- `model-maintenance`
+- `github-actions`
+- `pytest`
 - `machine-learning`
 - `xgboost`
 - `bioinformatics`

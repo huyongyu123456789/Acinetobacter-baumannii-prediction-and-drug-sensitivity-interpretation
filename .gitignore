@@ -1,0 +1,32 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local/generated prediction outputs
+*.csv
+!sample_*.csv
+predictions_*.csv
+*_predictions.csv
+
+# Database monitor runtime outputs
+reports/*.json
+reports/*.md
+!reports/.gitkeep
+update_queue/*.json
+!update_queue/.gitkeep
+.database_monitor_state.json
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

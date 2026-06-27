@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      run_integration:
+        description: 'Also run slow model integration tests'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  fast-tests:
+    name: Fast tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11']
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Compile Python files
+        run: |
+          python -m py_compile predict_amr.py monitor_databases.py verify_install.py
+          python -m py_compile tests/*.py
+
+      - name: Verify package integrity
+        run: python verify_install.py
+
+      - name: Run fast pytest suite
+        run: python -m pytest
+
+      - name: Smoke-test no-network database monitor
+        run: |
+          python monitor_databases.py --mode daily --no-network --output-dir reports --queue-dir update_queue
+          python monitor_databases.py --mode weekly --no-network --output-dir reports --queue-dir update_queue
+          python monitor_databases.py --mode monthly --no-network --output-dir reports --queue-dir update_queue
+
+      - name: Upload monitor smoke-test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-smoke-reports
+          path: |
+            reports/*.json
+            reports/*.md
+            update_queue/*.json
+          if-no-files-found: ignore
+
+  integration-tests:
+    name: Slow model integration tests
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.run_integration == true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run slow/integration pytest suite
+        run: python -m pytest -m "slow or integration"
+
+      - name: Run CLI prediction smoke tests
+        run: |
+          python predict_amr.py --input sample_input.csv --output base_predictions.csv
+          python predict_amr.py --input sample_with_genomics.csv --output bioab_predictions.csv --bioab-context
+          python predict_amr.py --input sample_new_agents.csv --output new_agent_predictions.csv --bioab-context --new-agents
+          python predict_amr.py --input sample_combination_therapy.csv --output combo_predictions.csv --bioab-context --new-agents --combination-therapy
+
+      - name: Upload prediction outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-prediction-outputs
+          path: |
+            base_predictions.csv
+            bioab_predictions.csv
+            new_agent_predictions.csv
+            combo_predictions.csv
+          if-no-files-found: ignore

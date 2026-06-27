@@ -2,7 +2,7 @@
 
 This repository uses a cadence-aware monitoring strategy for public *Acinetobacter baumannii* AMR resources.
 
-## Policy implemented in Version 1.1
+## Policy implemented in v1.2.0
 
 ### Daily monitoring
 
@@ -49,8 +49,8 @@ python monitor_databases.py --mode weekly
 
 The model is not automatically retrained every day. A manual model-update review queue is created only when one of the following configured triggers is met:
 
-- newly observed *A. baumannii* genomes ≥ 100;
-- newly observed AST phenotype proxy records ≥ 30;
+- newly observed *A. baumannii* genomes >= 100;
+- newly observed AST phenotype proxy records >= 30;
 - CARD latest-data signature changes;
 - AMRFinderPlus version/database signature changes;
 - monthly review mode is explicitly run.

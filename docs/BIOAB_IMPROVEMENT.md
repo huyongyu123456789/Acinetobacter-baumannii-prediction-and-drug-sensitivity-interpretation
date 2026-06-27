@@ -2,22 +2,29 @@
 
 ## Purpose
 
-This v1.1.0 package improves the original metadata-only prediction tool by adding an optional public-database contextual layer based on `F:\Bio-ab` analysis outputs. The goal is to make the predictions more biologically interpretable when genotype, gene-state, or resistance-state information is available.
+The Bio-ab contextual calibration layer improves the original metadata-only prediction tool by adding an optional public-database contextual layer based on `F:\Bio-ab` analysis outputs. The goal is to make predictions more biologically interpretable when genotype, gene-state, or resistance-state information is available.
 
 ## Bio-ab Inputs Used
 
-The following Bio-ab tables were incorporated as reference material:
+The following Bio-ab tables are incorporated as reference material:
 
-- `phase5_classification_results.tsv`: model comparison across antibiotics.
-- `phase5_shap_top_features.tsv`: top SHAP features supporting biological interpretation.
-- `gene_state_rs_rates.tsv`: antibiotic-specific R/S rates by gene state.
-- `state_stratified_rs_rates.tsv`: antibiotic-specific R/S rates by Bio-ab state.
-- `genotype_risk_scores_full_v2.tsv`: summarized into `bioab_genotype_risk_summary.tsv`.
-- `state_conditioned_phenotype_forecast_2030.tsv`: phenotype forecast reference.
+**Required runtime tables** (in `reference/`):
+
+- `bioab_gene_state_rs_rates.tsv`: antibiotic-specific R/S rates by gene state.
+- `bioab_state_stratified_rs_rates.tsv`: antibiotic-specific R/S rates by Bio-ab state.
+- `bioab_genotype_risk_summary.tsv`: summarized genotype risk scores.
+
+**Optional research-context tables** (in `reference/research_context/`):
+
+- `bioab_phase5_classification_results.tsv`: model comparison across antibiotics.
+- `bioab_shap_top_features.tsv`: top SHAP features supporting biological interpretation.
+- `bioab_state_conditioned_forecast_2030.tsv`: phenotype forecast reference.
+
+These optional tables are not required for prediction and are included for research context only.
 
 ## What Changed
 
-The pretrained XGBoost model files were not retrained or overwritten. Instead, `predict_amr.py` now supports:
+The pretrained XGBoost model files were not retrained or overwritten. Instead, `predict_amr.py` supports:
 
 1. Optional `--bioab-context` mode.
 2. Optional genotype/state input fields.
@@ -71,4 +78,4 @@ When `--bioab-context` is enabled, the output reports both the original model pr
 
 ## Limitations
 
-This version is a contextual enhancement, not a full retraining release. It should be described as `v1.1.0 Bio-ab contextual calibration` rather than a fully new model family. Public database evidence may be affected by sampling bias, uneven geographic representation, duplicated lineages, and heterogeneous AST methods. The tool remains for research use only.
+This is a contextual enhancement, not a full retraining release. Public database evidence may be affected by sampling bias, uneven geographic representation, duplicated lineages, and heterogeneous AST methods. The tool remains for research use only.

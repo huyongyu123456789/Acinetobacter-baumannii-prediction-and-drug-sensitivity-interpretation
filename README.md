@@ -1,126 +1,203 @@
-# Acinetobacter baumannii AMR Prediction and Drug-Sensitivity Interpretation
+# *Acinetobacter baumannii* AMR Prediction Tool
 
-## Version 1.1 / 版本 1.1
+**Version 1.2.0** — Public release
 
-**Database Monitoring and Model Update Review Edition**  
-**数据库监测与模型更新审核版**
+A command-line machine-learning tool for predicting antimicrobial resistance in *Acinetobacter baumannii* isolates using isolate metadata and pretrained XGBoost models, with optional Bio-ab contextual calibration, new-agent exploratory scoring, combination-therapy exploratory scoring, and cadence-aware public database monitoring.
 
-Version 1.1 upgrades this *Acinetobacter baumannii* antimicrobial resistance prediction project from a standalone prediction package into a database-aware model maintenance framework. In addition to CSV-based AMR prediction, this version adds public database monitoring, weekly update summaries, trigger-based model update review, and a safety workflow that requires manual confirmation before retraining or replacing model files.
+See also: [`VERSION_1_2_0_RELEASE_NOTES.md`](VERSION_1_2_0_RELEASE_NOTES.md), [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md), and [`docs/GITHUB_TESTING.md`](docs/GITHUB_TESTING.md).
 
-1.1 版将本项目从单一的鲍曼不动杆菌耐药性预测工具，扩展为具备公共数据库监测和模型维护能力的研究框架。除原有 CSV 批量预测功能外，本版本新增公共数据库监测、每周变化汇总、触发式模型更新审核，以及人工确认后再重训或替换模型的安全流程。
+## Version History
 
-Core principle / 核心原则：
+- **v1.2.0** (current): Enhanced public release with explanation fields, combination-therapy layer, new-agent rules, database monitoring, tests, and CI.
+- **v1.1.0** (previous baseline): Metadata-only XGBoost prediction with Bio-ab context layer.
 
-```text
-Databases can be monitored daily, but models should not be modified automatically every day.
-数据库可以每天监测，模型不应每天自动修改。
-```
+**v2.0** is reserved for a future release with fully retrained genomic-feature models and external validation.
 
-## 中文介绍
+## What Is Included
 
-本项目提供一个面向**鲍曼不动杆菌 Acinetobacter baumannii** 的抗菌药物耐药性预测与药敏结果辅助解读系统。系统基于公开微生物基因组与流行病学数据构建，整合预训练机器学习模型、批量预测工具、科研复现材料和结果报告，可根据分离株的国家、采样年份、分离来源、宿主信息及可选基因组装指标，预测其对常用抗菌药物的耐药概率，并输出 R/S 判定及 MDR/XDR/PDR 分类。
+- `predict_amr.py`: command-line prediction entrypoint (v1.2.0).
+- `monitor_databases.py`: cadence-aware public-database monitor (v1.2.0).
+- `verify_install.py`: installation and package-integrity check.
+- `models/v2_imputed/`: recommended pretrained models using metadata plus OXA/NDM probability imputation.
+- `models/v2_meta/`: metadata-only pretrained models.
+- `reference/`: required runtime reference tables (Bio-ab R/S rates, genotype risk, new-agent priors, combination-therapy priors).
+- `reference/research_context/`: optional research-context tables (phase5 classification, SHAP top features, 2030 forecast).
+- `tests/`: comprehensive test suite (78 tests).
+- `.github/workflows/ci.yml`: CI workflow (tests + compile checks).
+- `.github/workflows/database-monitor.yml`: daily database monitor workflow.
+- Sample inputs: `sample_input.csv`, `sample_with_genomics.csv`, `sample_new_agents.csv`, `sample_combination_therapy.csv`.
+- Documentation: `docs/BIOAB_IMPROVEMENT.md`, `docs/NEW_AGENT_EXTENSION.md`, `docs/COMBINATION_THERAPY_EXTENSION.md`, `docs/DATABASE_MONITORING.md`.
 
-Version 1.1 新增数据库监测与模型更新审核能力，可持续追踪 NCBI Pathogen Detection / NDARO、BV-BRC、CARD、PubMLST、AMRFinderPlus 和 BacWGSTdb 等公共资源的状态变化。当新增数据量或关键数据库版本变化达到阈值时，系统会生成模型更新审核队列，提醒研究者进行数据清洗、去重、表型标准化、AMR 重新注释、模型重训评估和外部验证。
+## Install
 
-该工具定位为科研和临床决策支持工具，不能替代标准药敏试验、当地耐药监测数据、抗菌药物管理策略或临床医生判断。
-
-## English Introduction
-
-This project provides an antimicrobial resistance prediction and drug-susceptibility interpretation support system for **Acinetobacter baumannii**. Built from public microbial genomics and epidemiological data, it integrates pretrained machine-learning models, a batch prediction tool, research reproducibility materials, generated figures, and reports. Using isolate metadata such as country, collection year, isolation source, host, and optional genome assembly statistics, it predicts resistance probabilities and reports R/S classifications as well as MDR/XDR/PDR categories.
-
-Version 1.1 adds database monitoring and model update review capabilities. It can track status changes in public resources such as NCBI Pathogen Detection / NDARO, BV-BRC, CARD, PubMLST, AMRFinderPlus, and BacWGSTdb. When new data volume or key reference database changes reach configured thresholds, the system generates a model update review queue to guide manual data cleaning, deduplication, phenotype harmonization, AMR re-annotation, retraining assessment, and external validation.
-
-This tool is intended for research and clinical decision-support exploration only. It should not replace standard antimicrobial susceptibility testing, local antibiograms, antimicrobial stewardship guidance, or professional clinical judgment.
-
-## Repository Structure
-
-- `prediction_tool/`: Version 1.1 prediction and database monitoring package.
-- `prediction_tool/monitor_databases.py`: daily, weekly, monthly, and automatic database monitoring entrypoint.
-- `prediction_tool/configs/database_monitor_config.json`: monitored sources and trigger thresholds.
-- `prediction_tool/docs/DATABASE_MONITORING.md`: database monitoring and model update review policy.
-- `.github/workflows/database-monitor.yml`: scheduled GitHub Actions workflow for monitoring reports.
-- `research_reproducibility/`: research code, model artifacts, generated reports, figures, and reproducibility notes.
-- `release_archives/`: packaged release ZIP files for direct download.
-- `DEPLOYMENT_GUIDE.md`: bilingual deployment, verification, scheduling, and safety guide for Version 1.1.
-- `VERSION_1_1_RELEASE_NOTES.md`: bilingual Version 1.1 release notes.
-- `ABOUT.md`: bilingual project About page and suggested GitHub metadata.
-
-## Quick Start: Prediction
+Use Python 3.8 or newer.
 
 ```bash
-cd prediction_tool
 pip install -r requirements.txt
+```
+
+## Verify
+
+```bash
 python verify_install.py
+```
+
+
+## GitHub Testing
+
+This release is prepared for GitHub Actions. After unzipping, upload the contents of the project folder so that `.github/workflows/ci.yml` is located at the repository root.
+
+Default CI runs on push and pull request:
+
+```bash
+python verify_install.py
+python -m pytest
+python monitor_databases.py --mode daily --no-network
+```
+
+Slow model integration tests can be run manually from GitHub Actions by selecting **CI → Run workflow → run_integration = true**. See `docs/GITHUB_TESTING.md` for details.
+
+## Basic Metadata-Only Prediction
+
+```bash
 python predict_amr.py --input sample_input.csv --output sample_predictions.csv
 ```
 
-Detailed deployment and scheduling instructions are available in [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).
+## Bio-ab Contextual Prediction
 
-Input CSV files must include:
+```bash
+python predict_amr.py \
+  --input sample_with_genomics.csv \
+  --output sample_predictions_bioab.csv \
+  --bioab-context
+```
+
+## New/Secondary Agent Demo
+
+```bash
+python predict_amr.py \
+  --input sample_new_agents.csv \
+  --output sample_predictions_new_agents.csv \
+  --bioab-context --new-agents
+```
+
+## Combination-Therapy Demo
+
+```bash
+python predict_amr.py \
+  --input sample_combination_therapy.csv \
+  --output sample_predictions_combination_therapy.csv \
+  --bioab-context --combination-therapy
+```
+
+## All Layers Together
+
+```bash
+python predict_amr.py \
+  --input sample_new_agents.csv \
+  --output sample_predictions_all.csv \
+  --bioab-context --new-agents --combination-therapy
+```
+
+## Required Input Columns
+
+The input CSV must include:
 
 - `country`
 - `collection_year`
 - `isolation_source`
 - `host`
 
-Optional columns include `sample_id`, `genome_quality`, `gc_content`, `genome_length`, `contigs`, and optional genotype/context columns documented in `prediction_tool/README.md`.
+Optional metadata columns:
 
-## Version 1.1 Monitoring Commands
+- `sample_id`
+- `genome_quality`
+- `gc_content`
+- `genome_length`
+- `contigs`
 
-Daily monitoring:
+Optional Bio-ab contextual columns:
+
+- `carbapenemase_genotype`, for example `OXA-23`, `OXA-23+NDM`, `OXA-24`, `OXA-58`, `No_acquired_CP`
+- `bioab_gene_state`, for example `G0` to `G5`
+- `bioab_state`, for example `S0`, `S1`, `S2`, `S4`, `S5`, `S6`, `S8`, `OXA24_only`, `OXA58_only`
+- gene presence/absence columns such as `blaOXA_23`, `blaNDM`, `blaOXA_24`, `blaOXA_58`
+
+Optional new-agent and combination-therapy marker columns:
+
+- `tetB`, `tet39`, `tetX`, `adeB`, `adeJ`, `adeH`, `armA`, `rmtB`, `pmrA_mut`, `pmrB_mut`, `lpxA`, `lpxC`, `lpxD`, `blaPER`, `blaADC`
+
+## Output
+
+The output CSV includes probability, binary prediction, and R/S class columns for 10 antibiotics:
+
+- ciprofloxacin, ceftazidime, amikacin, imipenem, tobramycin, levofloxacin, tetracycline, meropenem, gentamicin, ampicillin_sulbactam
+
+**Standardized explanation fields** (added to every output):
+
+- `confidence_level`: high / medium / low (based on mean probability distance from threshold)
+- `top_driver`: coarse category label (bioab_state / imputation / geography / metadata)
+- `interpretation_note`: per-sample summary of the prediction pattern
+- `bias_flag`: none / geography_dominant / temporal_dominant (flags potential sampling bias)
+
+These are informative heuristics, not SHAP values.
+
+When Bio-ab context is enabled, the output additionally includes Bio-ab profile columns and per-antibiotic base/prior probabilities.
+
+When `--new-agents` is enabled, the output appends rule-based exploratory columns for 8 new/secondary agents.
+
+When `--combination-therapy` is enabled, the output appends exploratory combination-therapy columns for 8 guideline-based CRAB combinations.
+
+When MDR classification is enabled (default), the output also includes `n_resistant` and `mdr_class`.
+
+## Model Choice
+
+`v2_imputed` is the default and recommended model for metadata-only use. Use `v2_meta` when you want predictions without OXA/NDM imputation features.
+
+## Database Monitoring
 
 ```bash
-cd prediction_tool
 python monitor_databases.py --mode daily
-```
-
-Weekly summary:
-
-```bash
-cd prediction_tool
 python monitor_databases.py --mode weekly
-```
-
-Monthly or trigger-based model update review:
-
-```bash
-cd prediction_tool
 python monitor_databases.py --mode monthly
+python monitor_databases.py --mode daily --no-network
 ```
 
-Automatic mode for scheduled jobs:
+The monitor does not automatically retrain or replace model binaries. It detects changed sources, records signatures, and prepares an update queue for manual review.
 
-```bash
-cd prediction_tool
-python monitor_databases.py --mode auto
-```
+## Reference Tables
 
-The model update review queue is written to:
+**Required runtime tables** (in `reference/`):
 
-```text
-prediction_tool/update_queue/latest_model_update_review_queue.json
-```
+- `bioab_gene_state_rs_rates.tsv` — R/S rates by gene state
+- `bioab_state_stratified_rs_rates.tsv` — R/S rates by Bio-ab state
+- `bioab_genotype_risk_summary.tsv` — genotype risk scores
+- `new_agent_rule_priors.tsv` — new-agent baseline priors
+- `combination_therapy_priors.tsv` — combination-therapy scoring rules
 
-## Safety Design
+**Optional research-context tables** (in `reference/research_context/`):
 
-Version 1.1 does **not** automatically:
+- `bioab_phase5_classification_results.tsv` — model comparison results
+- `bioab_shap_top_features.tsv` — SHAP top features per antibiotic
+- `bioab_state_conditioned_forecast_2030.tsv` — 2030 phenotype forecast
 
-- download all newly detected genomes into the training set;
-- retrain XGBoost models;
-- replace existing model binaries;
-- publish new model results;
-- add unreviewed public data to the formal model.
-
-This staged workflow is intentional because public databases may contain duplicate isolates, incomplete metadata, inconsistent AST interpretation standards, MIC censoring, geographic sampling bias, lineage-driven shortcuts, and AMR annotation version differences.
-
-## Release Archives
-
-Packaged release files are available in `release_archives/`, including:
-
-- `abaumannii_amr_prediction_tool_bioab_v1_1_cadence_monitor.zip`
-- `abaumannii_amr_prediction_tool_optimized.zip`
-- `abaumannii_amr_research_reproducibility.zip`
+These optional tables are not required for prediction and are included for research context only.
 
 ## Clinical Caution
 
-This system is for research and decision support. It should not replace phenotypic antimicrobial susceptibility testing, local antibiograms, antimicrobial stewardship guidance, or professional clinical judgment.
+This is a research prediction tool trained and contextualized using public surveillance and research data.
+
+- New-agent outputs are rule-based exploratory risk estimates, not clinical AST predictions.
+- Combination-therapy outputs are guideline-based marker-adjusted exploratory estimates. They are NOT synergy predictions, NOT checkerboard/FICI results, NOT time-kill results, NOT PK/PD efficacy estimates, and NOT clinical treatment recommendations.
+- Database-monitor outputs are update triggers and do not automatically retrain or replace model binaries.
+- Explanation fields (confidence_level, top_driver, interpretation_note, bias_flag) are informative heuristics, not SHAP-based interpretability.
+
+The tool does not replace local susceptibility testing, clinician judgment, stewardship guidance, or hospital antibiograms.
+
+## Testing
+
+```bash
+python -m pytest tests/ -v
+```
+
+The test suite covers input validation, output schema, model loading, Bio-ab context, new-agent rules, combination-therapy rules, no-network monitoring, and verify_install integration.

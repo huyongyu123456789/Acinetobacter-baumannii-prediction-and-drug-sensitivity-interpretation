@@ -26,6 +26,12 @@ warnings.filterwarnings("ignore")
 
 VERSION = "1.2.0"
 
+# Runtime caches make repeated in-process predictions and tests much faster.
+# CLI behavior is unchanged because each command starts a new Python process.
+_MODEL_CACHE: dict[str, Any] = {}
+_IMPUTATION_CACHE: dict[str, tuple[Any, Any, Any, Any, Any]] = {}
+
+
 ANTIBIOTICS = [
     "ciprofloxacin", "ceftazidime", "amikacin", "imipenem", "tobramycin",
     "levofloxacin", "tetracycline", "meropenem", "gentamicin", "ampicillin_sulbactam",
@@ -152,6 +158,185 @@ NEW_AGENT_MARKER_ALIASES = {
     "CEFIDEROCOL_RISK": ["blaPER", "PER", "cirA", "piuA", "pirA", "tonB", "PBP3", "pbp3_mut"],
 }
 
+# ---------------------------------------------------------------------------
+# Combination-therapy exploratory layer
+# ---------------------------------------------------------------------------
+# 8 guideline-based CRAB combinations (IDSA 2024, ESCMID 2022).
+# Scoring uses a Bliss-independence-inspired combination resistance probability
+# r_combo = r_A * r_B (probability BOTH components fail), adjusted by markers.
+# This is a mathematical convenience, NOT a validated drug-interaction model.
+# Outputs are exploratory and are NOT synergy/FICI/time-kill/PK-PD/clinical
+# recommendations.
+COMBINATION_THERAPY_ORDER = [
+    "sul_col", "fdc_col", "tgc_col", "sul_tgc",
+    "fdc_sul", "mem_sul", "fdc_tgc", "suldur_col",
+]
+COMBINATION_THERAPY_META = {
+    "sul_col": {
+        "label": "sulbactam + colistin",
+        "components": ("sulbactam", "colistin"),
+        "guideline": "IDSA 2024 / ESCMID 2022 — backbone for CRAB when sulbactam susceptibility uncertain",
+    },
+    "fdc_col": {
+        "label": "cefiderocol + colistin",
+        "components": ("cefiderocol", "colistin"),
+        "guideline": "IDSA 2024 — for difficult CRAB; cefiderocol backbone + polymyxin",
+    },
+    "tgc_col": {
+        "label": "tigecycline + colistin",
+        "components": ("tigecycline", "colistin"),
+        "guideline": "ESCMID 2022 — alternative polymyxin-based backbone",
+    },
+    "sul_tgc": {
+        "label": "sulbactam + tigecycline",
+        "components": ("sulbactam", "tigecycline"),
+        "guideline": "ESCMID 2022 — polymyxin-sparing option",
+    },
+    "fdc_sul": {
+        "label": "cefiderocol + sulbactam",
+        "components": ("cefiderocol", "sulbactam"),
+        "guideline": "IDSA 2024 — cefiderocol + sulbactam backbone",
+    },
+    "mem_sul": {
+        "label": "meropenem + sulbactam",
+        "components": ("meropenem", "sulbactam"),
+        "guideline": "ESCMID 2022 — high-dose sulbactam + carbapenem when carbapenem may retain activity",
+    },
+    "fdc_tgc": {
+        "label": "cefiderocol + tigecycline",
+        "components": ("cefiderocol", "tigecycline"),
+        "guideline": "IDSA 2024 — for MBL-producing CRAB where colistin is not an option",
+    },
+    "suldur_col": {
+        "label": "sulbactam-durlobactam + colistin",
+        "components": ("sulbactam_durlobactam", "colistin"),
+        "guideline": "IDSA 2024 — SUL-DUR backbone + colistin for MBL-positive CRAB",
+    },
+}
+
+
+def get_component_resistance(row, component, core_probs, new_agent_probs):
+    """Get per-component resistance estimate for a combination component.
+
+    sulbactam: uses ampicillin_sulbactam core model probability as proxy.
+    meropenem: uses meropenem core model probability.
+    colistin, cefiderocol, tigecycline, sulbactam_durlobactam: from new-agent rule layer.
+    """
+    if component == "sulbactam":
+        return core_probs.get("ampicillin_sulbactam", 0.5)
+    if component == "meropenem":
+        return core_probs.get("meropenem", 0.5)
+    # New-agent components
+    if component in new_agent_probs:
+        return new_agent_probs[component]
+    # Fallback
+    return 0.5
+
+
+def assess_combination_therapy(row, combo_id, core_probs, new_agent_probs, threshold):
+    """Exploratory combination-therapy resistance probability.
+
+    Returns (probability, evidence, reason). Higher probability = more likely
+    the combination fails. This is NOT a synergy/FICI/time-kill/PK-PD estimate
+    or clinical recommendation.
+    """
+    meta = COMBINATION_THERAPY_META[combo_id]
+    comp_a, comp_b = meta["components"]
+
+    r_a = get_component_resistance(row, comp_a, core_probs, new_agent_probs)
+    r_b = get_component_resistance(row, comp_b, core_probs, new_agent_probs)
+
+    # Bliss-independence-inspired base: probability BOTH components fail
+    r_combo = r_a * r_b
+    reasons = [f"base: {comp_a} r={r_a:.3f} x {comp_b} r={r_b:.3f} = {r_combo:.3f}"]
+
+    # Marker adjustments
+    has_mbl = genotype_has(row, ["NDM", "VIM", "IMP"]) or find_any_marker(row, "MBL")
+    has_oxa23 = genotype_has(row, ["OXA-23"]) or find_any_marker(row, "OXA23")
+    has_oxa24 = genotype_has(row, ["OXA-24"]) or find_any_marker(row, "OXA24")
+    has_oxa58 = genotype_has(row, ["OXA-58"]) or find_any_marker(row, "OXA58")
+    has_any_oxa = has_oxa23 or has_oxa24 or has_oxa58
+    has_col_marker = find_any_marker(row, "COLISTIN")
+    has_tetx = find_any_marker(row, "TETX")
+    has_tet_efflux = find_any_marker(row, "TET_EFFLUX")
+    has_no_cp = str(infer_genotype(row) or "").upper() in {"NO_ACQUIRED_CP", ""} and not has_any_oxa and not has_mbl
+
+    contains_cefiderocol = "cefiderocol" in (comp_a, comp_b)
+    contains_colistin = "colistin" in (comp_a, comp_b)
+    contains_tigecycline = "tigecycline" in (comp_a, comp_b)
+    contains_sulbactam = "sulbactam" in (comp_a, comp_b) and "sulbactam_durlobactam" not in (comp_a, comp_b)
+    contains_suldur = "sulbactam_durlobactam" in (comp_a, comp_b)
+    contains_meropenem = "meropenem" in (comp_a, comp_b)
+
+    if has_mbl:
+        if contains_cefiderocol:
+            r_combo *= 1.15
+            reasons.append("MBL marker: cefiderocol activity reduced (x1.15)")
+        if contains_suldur:
+            r_combo *= 2.0
+            reasons.append("MBL marker: durlobactam does not restore MBL activity (x2.0)")
+
+    if has_any_oxa:
+        if contains_sulbactam and not contains_suldur:
+            r_combo *= 1.2
+            reasons.append("OXA carbapenemase: sulbactam activity reduced (x1.2)")
+        if contains_meropenem:
+            r_combo *= 1.15
+            reasons.append("OXA carbapenemase: meropenem activity reduced (x1.15)")
+        if contains_suldur:
+            r_combo *= 0.5
+            reasons.append("OXA carbapenemase: durlobactam restores sulbactam vs OXA (x0.5)")
+
+    if has_col_marker and contains_colistin:
+        r_combo *= 2.5
+        reasons.append("colistin resistance marker: colistin component likely fails (x2.5)")
+
+    if has_tetx and contains_tigecycline:
+        r_combo *= 2.0
+        reasons.append("tetX marker: tigecycline component likely fails (x2.0)")
+    elif has_tet_efflux and contains_tigecycline:
+        r_combo *= 1.3
+        reasons.append("tetracycline efflux marker: tigecycline activity reduced (x1.3)")
+
+    if has_no_cp:
+        if contains_sulbactam and not contains_suldur:
+            r_combo *= 0.6
+            reasons.append("no acquired carbapenemase: sulbactam more likely active (x0.6)")
+        if contains_meropenem:
+            r_combo *= 0.5
+            reasons.append("no acquired carbapenemase: meropenem more likely active (x0.5)")
+
+    r_combo = clamp_prob(r_combo)
+    evidence = "guideline_based_marker_adjusted_exploratory"
+    if len(reasons) > 1:
+        evidence += "+marker_adjusted"
+    return r_combo, evidence, "; ".join(reasons)
+
+
+def add_combination_therapy_columns(df, results, core_probs_by_row, threshold):
+    """Append exploratory combination-therapy outputs for 8 CRAB combinations."""
+    for combo_id in COMBINATION_THERAPY_ORDER:
+        probs = []
+        evidence_levels = []
+        reasons = []
+        for i, (_, row) in enumerate(df.iterrows()):
+            core_probs = core_probs_by_row[i]
+            # Compute new-agent probs internally if needed
+            new_agent_probs = {}
+            for agent in NEW_AGENT_ORDER:
+                agent_prob, _, _ = assess_new_agent(row, agent)
+                new_agent_probs[agent] = agent_prob
+            prob, evidence, reason = assess_combination_therapy(row, combo_id, core_probs, new_agent_probs, threshold)
+            probs.append(prob)
+            evidence_levels.append(evidence)
+            reasons.append(reason)
+        results[f"{combo_id}_combo_prob"] = np.round(probs, 4)
+        results[f"{combo_id}_combo_pred"] = (np.array(probs) > threshold).astype(int)
+        results[f"{combo_id}_combo_class"] = results[f"{combo_id}_combo_pred"].map({1: "elevated_Failure_Risk", 0: "lower_Failure_Risk"})
+        results[f"{combo_id}_combo_evidence"] = evidence_levels
+        results[f"{combo_id}_combo_reason"] = reasons
+    return results
+
 
 def year_bin(y: Any) -> str:
     if pd.isna(y):
@@ -188,7 +373,10 @@ def encode_source(s: Any) -> str:
 
 
 def load_imputation_dicts(models_dir: str):
-    pkl_path = os.path.join(models_dir, "imputation_dicts.pkl")
+    """Load OXA/NDM imputation dictionaries with a small in-process cache."""
+    pkl_path = os.path.abspath(os.path.join(models_dir, "imputation_dicts.pkl"))
+    if pkl_path in _IMPUTATION_CACHE:
+        return _IMPUTATION_CACHE[pkl_path]
     if not os.path.exists(pkl_path):
         raise FileNotFoundError(
             f"Imputation dictionary not found: {pkl_path}\n"
@@ -196,7 +384,21 @@ def load_imputation_dicts(models_dir: str):
         )
     with open(pkl_path, "rb") as f:
         imp = pickle.load(f)
-    return imp["cy"], imp["c"], imp["cont"], imp["global"], imp["continent_map"]
+    value = (imp["cy"], imp["c"], imp["cont"], imp["global"], imp["continent_map"])
+    _IMPUTATION_CACHE[pkl_path] = value
+    return value
+
+
+def load_model_cached(model_path: str):
+    """Load a joblib model once per Python process.
+
+    This keeps the public CLI unchanged while avoiding repeated XGBoost/joblib
+    deserialization during pytest and notebook-style batch use.
+    """
+    model_path = os.path.abspath(model_path)
+    if model_path not in _MODEL_CACHE:
+        _MODEL_CACHE[model_path] = joblib.load(model_path)
+    return _MODEL_CACHE[model_path]
 
 
 def get_oxa_prob(country, year, gene, cy_dict, c_dict, cont_dict, global_means, continent_map):
@@ -568,6 +770,103 @@ def mdr_classify(row, threshold=0.5):
     return "Non-MDR"
 
 
+# Top-5 represented countries for bias-flag heuristic
+TOP5_COUNTRIES = {"China", "USA", "Thailand", "India", "France"}
+TOP3_COUNTRIES = {"China", "USA", "Thailand"}
+
+
+def compute_explanation_fields(df, results, threshold, bioab_context, model_version, X):
+    """Add confidence_level, top_driver, interpretation_note, bias_flag columns.
+
+    These are informative heuristics, NOT SHAP values. The shipped models are
+    metadata-only XGBoost without built-in SHAP. These fields summarize the
+    prediction pattern and flag potential sampling bias.
+    """
+    prob_cols = [f"{ab}_prob" for ab in ANTIBIOTICS]
+    prob_matrix = results[prob_cols].values.astype(float)
+
+    # confidence_level: based on mean distance of probabilities from threshold
+    mean_dist = np.mean(np.abs(prob_matrix - threshold), axis=1)
+    confidence = np.where(mean_dist >= 0.25, "high",
+                          np.where(mean_dist >= 0.10, "medium", "low"))
+
+    # bias_flag: geography_dominant or temporal_dominant
+    n_resistant = results[[f"{ab}_pred" for ab in ANTIBIOTICS]].sum(axis=1).values
+    countries = df["country"].fillna("").astype(str).str.strip().values
+    years = pd.to_numeric(df["collection_year"], errors="coerce").fillna(0).values
+
+    bias_flags = []
+    for i in range(len(df)):
+        if countries[i] in TOP3_COUNTRIES and n_resistant[i] >= 8:
+            bias_flags.append("geography_dominant")
+        elif years[i] >= 2020 and n_resistant[i] >= 8 and countries[i] not in TOP3_COUNTRIES:
+            bias_flags.append("temporal_dominant")
+        else:
+            bias_flags.append("none")
+
+    # top_driver: coarse category label
+    top_drivers = []
+    for i in range(len(df)):
+        if bioab_context:
+            # Check if Bio-ab priors were applied to >=3 of 5 supported antibiotics
+            prior_cols = [f"{ab}_bioab_prior" for ab in BIOAB_SUPPORTED_CONTEXT_AB
+                          if f"{ab}_bioab_prior" in results.columns]
+            if prior_cols:
+                priors_row = results.loc[i, prior_cols]
+                applied = priors_row.notna().sum()
+                if applied >= 3:
+                    top_drivers.append("bioab_state")
+                    continue
+        if model_version == "v2_imputed" and "OXA23_prob" in X.columns:
+            oxa23 = X.iloc[i].get("OXA23_prob", 0.5)
+            oxa58 = X.iloc[i].get("OXA58_prob", 0.5)
+            ndm = X.iloc[i].get("NDM_prob", 0.5)
+            if any(p > 0.8 or p < 0.2 for p in [oxa23, oxa58, ndm]):
+                top_drivers.append("imputation")
+                continue
+        if countries[i] in TOP5_COUNTRIES:
+            top_drivers.append("geography")
+        else:
+            top_drivers.append("metadata")
+
+    # interpretation_note: per-sample summary
+    notes = []
+    for i in range(len(df)):
+        n_r = int(n_resistant[i])
+        # Determine dominant resistance pattern
+        carbapenem_r = int(results.loc[i, "imipenem_pred"]) + int(results.loc[i, "meropenem_pred"])
+        fq_r = int(results.loc[i, "ciprofloxacin_pred"]) + int(results.loc[i, "levofloxacin_pred"])
+        amino_r = int(results.loc[i, "amikacin_pred"]) + int(results.loc[i, "tobramycin_pred"]) + int(results.loc[i, "gentamicin_pred"])
+
+        if bioab_context:
+            state = results.loc[i, "bioab_state"] if "bioab_state" in results.columns else "NA"
+            genotype = results.loc[i, "bioab_genotype"] if "bioab_genotype" in results.columns else "NA"
+            oxa23_present = "OXA-23" in str(genotype).upper()
+            note = f"Bio-ab state {state} informed carbapenem predictions; OXA-23 genotype {'present' if oxa23_present else 'absent'}."
+        else:
+            if n_r >= 8:
+                pattern = "broad-R"
+            elif carbapenem_r >= 2:
+                pattern = "carbapenem-R"
+            elif fq_r >= 2:
+                pattern = "fluoroquinolone-R"
+            elif amino_r >= 2:
+                pattern = "aminoglycoside-R"
+            else:
+                pattern = "mixed"
+            note = f"Metadata-based prediction; {n_r}/10 antibiotics predicted resistant; dominant pattern: {pattern}."
+
+        if bias_flags[i] != "none":
+            note += " Geographic/temporal features may reflect sampling bias."
+        notes.append(note)
+
+    results["confidence_level"] = confidence
+    results["top_driver"] = top_drivers
+    results["interpretation_note"] = notes
+    results["bias_flag"] = bias_flags
+    return results
+
+
 def validate_input(df):
     required = ["country", "collection_year", "isolation_source", "host"]
     missing_required = [c for c in required if c not in df.columns]
@@ -581,7 +880,15 @@ def validate_input(df):
     if missing_optional:
         print(f"[WARN]  Optional columns not found (using defaults): {missing_optional}")
 
-    unknown = [c for c in df["country"].dropna().unique() if c not in set(TOP_COUNTRIES)]
+    # Detect missing/empty countries (NaN or empty string) — these were silently dropped before.
+    country_series = df["country"].astype(str).str.strip()
+    missing_country_mask = df["country"].isna() | (country_series == "") | (country_series.str.lower() == "nan")
+    n_missing_country = int(missing_country_mask.sum())
+    if n_missing_country > 0:
+        print(f"[WARN]  {n_missing_country} rows have missing/empty country (will use global mean for OXA/NDM imputation)")
+
+    unknown = [c for c in df["country"].dropna().astype(str).str.strip().unique()
+               if c and c.lower() != "nan" and c not in set(TOP_COUNTRIES)]
     if unknown:
         print(f"[WARN]  Unknown countries (use global mean for OXA/NDM imputation): {unknown}")
 
@@ -589,13 +896,36 @@ def validate_input(df):
     if years.isna().any():
         print(f"[WARN]  {years.isna().sum()} rows have missing/invalid collection_year (will use median)")
     if (years < 1990).any() or (years > 2030).any():
-        print("[WARN]  Some collection_year values outside expected range 1990-2030")
+        print("[WARN]  Some collection_year values outside expected range 1990-2030 (predictions are extrapolation)")
+
+    # Duplicate sample_id warning
+    if "sample_id" in df.columns:
+        dup_ids = df["sample_id"].duplicated(keep=False).sum()
+        if dup_ids > 0:
+            print(f"[WARN]  {dup_ids} rows have duplicate sample_id values")
+
+    # All-NaN row detection: if country, year, source, AND host are all missing/NaN, flag for skip
+    all_nan_mask = (
+        (df["country"].isna() | (df["country"].astype(str).str.strip() == ""))
+        & df["collection_year"].isna()
+        & (df["isolation_source"].isna() | (df["isolation_source"].astype(str).str.strip() == ""))
+        & (df["host"].isna() | (df["host"].astype(str).str.strip() == ""))
+    )
+    n_all_nan = int(all_nan_mask.sum())
+    if n_all_nan > 0:
+        print(f"[WARN]  {n_all_nan} rows have all required fields missing/empty (will be skipped)")
+    df = df[~all_nan_mask].reset_index(drop=True)
+    if len(df) == 0:
+        print("[ERROR] No valid rows remain after removing all-NaN rows.", file=sys.stderr)
+        sys.exit(1)
+
     return df
 
 
 def run_prediction(input_path, output_path, models_dir, model_version, threshold, add_mdr, verbose,
                    bioab_context=False, bioab_weight=0.25, reference_dir="./reference",
-                   new_agents=False, new_agent_threshold=None):
+                   new_agents=False, new_agent_threshold=None,
+                   combination_therapy=False, combination_therapy_threshold=None):
     print(f"[INFO]  Loading input: {input_path}")
     try:
         df = pd.read_csv(input_path)
@@ -639,11 +969,15 @@ def run_prediction(input_path, output_path, models_dir, model_version, threshold
             print("[WARN]  No Bio-ab reference tables were found; base probabilities will be used.")
         if not 0 <= bioab_weight <= 1:
             print("[ERROR] --bioab-weight must be between 0 and 1", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
 
     if new_agents and new_agent_threshold is not None and not 0 <= new_agent_threshold <= 1:
         print("[ERROR] --new-agent-threshold must be between 0 and 1", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
+
+    if combination_therapy and combination_therapy_threshold is not None and not 0 <= combination_therapy_threshold <= 1:
+        print("[ERROR] --combination-therapy-threshold must be between 0 and 1", file=sys.stderr)
+        sys.exit(2)
 
     model_subdir = os.path.join(models_dir, model_version)
     print(f"[INFO]  Loading models from: {model_subdir}")
@@ -653,12 +987,15 @@ def run_prediction(input_path, output_path, models_dir, model_version, threshold
     if bioab_context:
         results = add_bioab_profile_columns(df, results, reference_dir)
 
+    # Collect core model probabilities per row for combination-therapy layer
+    core_probs_by_row = [{} for _ in range(len(df))]
+
     for ab in ANTIBIOTICS:
         model_path = os.path.join(model_subdir, f"{model_version}_{ab}.joblib")
         if not os.path.exists(model_path):
             print(f"[ERROR] Model not found: {model_path}", file=sys.stderr)
             sys.exit(1)
-        model = joblib.load(model_path)
+        model = load_model_cached(model_path)
         base_proba = model.predict_proba(X)[:, 1]
         final_proba = base_proba.copy()
         priors = np.full(len(df), np.nan)
@@ -676,6 +1013,9 @@ def run_prediction(input_path, output_path, models_dir, model_version, threshold
         results[f"{ab}_prob"] = np.round(final_proba, 4)
         results[f"{ab}_pred"] = (final_proba > threshold).astype(int)
         results[f"{ab}_class"] = results[f"{ab}_pred"].map({1: "R", 0: "S"})
+        # Store for combination-therapy layer
+        for i in range(len(df)):
+            core_probs_by_row[i][ab] = float(final_proba[i])
         if verbose:
             r_rate = (final_proba > threshold).mean() * 100
             context_note = " + Bio-ab" if bioab_context and ab in BIOAB_SUPPORTED_CONTEXT_AB else ""
@@ -686,9 +1026,17 @@ def run_prediction(input_path, output_path, models_dir, model_version, threshold
         print(f"[INFO]  Adding exploratory new/secondary agent rule outputs (threshold={nat})...")
         results = add_new_agent_columns(df, results, nat)
 
+    if combination_therapy:
+        ctt = threshold if combination_therapy_threshold is None else combination_therapy_threshold
+        print(f"[INFO]  Adding exploratory combination-therapy outputs (threshold={ctt})...")
+        results = add_combination_therapy_columns(df, results, core_probs_by_row, ctt)
+
     if add_mdr:
         results["n_resistant"] = results[[f"{ab}_pred" for ab in ANTIBIOTICS]].sum(axis=1)
         results["mdr_class"] = results.apply(lambda r: mdr_classify(r, threshold), axis=1)
+
+    # Standardized explanation fields (heuristic, not SHAP)
+    results = compute_explanation_fields(df, results, threshold, bioab_context, model_version, X)
 
     results.to_csv(output_path, index=False)
     print(f"[INFO]  Saved predictions: {output_path} ({len(results)} rows, {len(results.columns)} columns)")
@@ -712,6 +1060,14 @@ def run_prediction(input_path, output_path, models_dir, model_version, threshold
             col = f"{agent}_rule_pred"
             r_rate = results[col].mean() * 100
             print(f"    {agent:<25} {meta['abbr']:<8} elevated-risk {r_rate:>5.1f}%")
+
+    if combination_therapy:
+        print("\n  Exploratory Combination Therapy (guideline-based, not synergy/clinical recommendation):")
+        for combo_id in COMBINATION_THERAPY_ORDER:
+            meta = COMBINATION_THERAPY_META[combo_id]
+            col = f"{combo_id}_combo_pred"
+            r_rate = results[col].mean() * 100
+            print(f"    {meta['label']:<35} failure-risk {r_rate:>5.1f}%")
 
     if add_mdr:
         print("\n  MDR/XDR Classification (ECDC/CDC 2012):")
@@ -746,8 +1102,13 @@ Optional Bio-ab contextual columns:
 Optional new/secondary-agent marker columns:
   tetB, tet39, tetX, adeB, adeJ, adeH, armA, rmtB, pmrA_mut, pmrB_mut, lpxA, lpxC, lpxD, blaPER, blaADC
 
-Bio-ab context is an optional post-model calibration layer. New-agent outputs are
-rule-based risk estimates and do not retrain or replace the supplied XGBoost models.
+Optional combination-therapy marker columns (same as new-agents):
+  tetB, tet39, tetX, adeB, adeJ, adeH, armA, rmtB, pmrA_mut, pmrB_mut, lpxA, lpxC, lpxD, blaPER, blaADC
+
+Bio-ab context is an optional post-model calibration layer. New-agent and
+combination-therapy outputs are rule-based/exploratory risk estimates and do not
+retrain or replace the supplied XGBoost models. Combination-therapy outputs are
+NOT synergy/FICI/time-kill/PK-PD estimates or clinical recommendations.
         """,
     )
     parser.add_argument("--input", "-i", required=True, help="Input CSV file path")
@@ -760,10 +1121,26 @@ rule-based risk estimates and do not retrain or replace the supplied XGBoost mod
     parser.add_argument("--bioab-weight", type=float, default=0.25, help="Weight for Bio-ab contextual prior, 0-1; default 0.25")
     parser.add_argument("--new-agents", action="store_true", help="Append exploratory rule-based outputs for newer/secondary agents")
     parser.add_argument("--new-agent-threshold", type=float, default=None, help="Threshold for new-agent elevated-risk flags; default uses --threshold")
+    parser.add_argument("--combination-therapy", action="store_true", help="Append exploratory combination-therapy outputs for 8 guideline-based CRAB combinations")
+    parser.add_argument("--combination-therapy-threshold", type=float, default=None, help="Threshold for combination-therapy failure-risk flags; default uses --threshold")
     parser.add_argument("--reference-dir", default="./reference", help="Bio-ab reference table directory")
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     args = parser.parse_args()
+
+    # Validate threshold ranges — exit code 2 for invalid CLI arguments
+    if not 0 <= args.threshold <= 1:
+        print(f"[ERROR] --threshold must be between 0 and 1, got {args.threshold}", file=sys.stderr)
+        sys.exit(2)
+    if not 0 <= args.bioab_weight <= 1:
+        print(f"[ERROR] --bioab-weight must be between 0 and 1, got {args.bioab_weight}", file=sys.stderr)
+        sys.exit(2)
+    if args.new_agent_threshold is not None and not 0 <= args.new_agent_threshold <= 1:
+        print(f"[ERROR] --new-agent-threshold must be between 0 and 1, got {args.new_agent_threshold}", file=sys.stderr)
+        sys.exit(2)
+    if args.combination_therapy_threshold is not None and not 0 <= args.combination_therapy_threshold <= 1:
+        print(f"[ERROR] --combination-therapy-threshold must be between 0 and 1, got {args.combination_therapy_threshold}", file=sys.stderr)
+        sys.exit(2)
 
     if args.output is None:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -781,6 +1158,7 @@ rule-based risk estimates and do not retrain or replace the supplied XGBoost mod
     print(f"  MDR class:    {'Yes' if not args.no_mdr else 'No'}")
     print(f"  Bio-ab layer: {'Yes' if args.bioab_context else 'No'}")
     print(f"  New agents:   {'Yes' if args.new_agents else 'No'}")
+    print(f"  Combo therapy:{'Yes' if args.combination_therapy else 'No'}")
     print(f"{'=' * 60}\n")
 
     run_prediction(
@@ -796,6 +1174,8 @@ rule-based risk estimates and do not retrain or replace the supplied XGBoost mod
         reference_dir=args.reference_dir,
         new_agents=args.new_agents,
         new_agent_threshold=args.new_agent_threshold,
+        combination_therapy=args.combination_therapy,
+        combination_therapy_threshold=args.combination_therapy_threshold,
     )
 
 

@@ -1,0 +1,6 @@
+sample_id,country,collection_year,isolation_source,host,genome_quality,gc_content,genome_length,contigs,carbapenemase_genotype,blaOXA_23,blaNDM,blaOXA_24,blaOXA_58,tetB,adeB,armA,pmrB_mut,lpxC,blaPER,blaADC
+AB_COMBO_001,China,2022,sputum,human,Good,39.1,4020000,80,OXA-23,1,0,0,0,1,1,0,0,0,0,1
+AB_COMBO_002,India,2021,blood,human,Good,38.9,3970000,120,OXA-23+NDM,1,1,0,0,0,1,1,0,0,1,1
+AB_COMBO_003,USA,2020,wound,human,Good,39.0,4050000,60,No_acquired_CP,0,0,0,0,0,0,0,1,1,0,0
+AB_COMBO_004,Thailand,2023,urine,human,Good,39.2,3990000,90,OXA-58,0,0,0,1,1,1,0,0,0,0,1
+AB_COMBO_005,Germany,2024,respiratory,human,Good,38.8,4010000,70,OXA-24,0,0,1,0,0,1,0,0,0,1,1
