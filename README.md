@@ -41,6 +41,7 @@ This tool is intended for research and clinical decision-support exploration onl
 - `.github/workflows/database-monitor.yml`: scheduled GitHub Actions workflow for monitoring reports.
 - `research_reproducibility/`: research code, model artifacts, generated reports, figures, and reproducibility notes.
 - `release_archives/`: packaged release ZIP files for direct download.
+- `DEPLOYMENT_GUIDE.md`: bilingual deployment, verification, scheduling, and safety guide for Version 1.1.
 - `VERSION_1_1_RELEASE_NOTES.md`: bilingual Version 1.1 release notes.
 - `ABOUT.md`: bilingual project About page and suggested GitHub metadata.
 
@@ -52,6 +53,8 @@ pip install -r requirements.txt
 python verify_install.py
 python predict_amr.py --input sample_input.csv --output sample_predictions.csv
 ```
+
+Detailed deployment and scheduling instructions are available in [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).
 
 Input CSV files must include:
 

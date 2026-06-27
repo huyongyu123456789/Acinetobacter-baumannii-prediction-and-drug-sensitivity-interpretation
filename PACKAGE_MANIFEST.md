@@ -2,6 +2,13 @@
 
 Current release: **Version 1.1 Database Monitoring and Model Update Review Edition**
 
+Top-level documentation:
+
+- `README.md`
+- `ABOUT.md`
+- `VERSION_1_1_RELEASE_NOTES.md`
+- `DEPLOYMENT_GUIDE.md`
+
 ## prediction_tool
 
 Purpose: user-facing CSV prediction plus public database monitoring and model update review.
