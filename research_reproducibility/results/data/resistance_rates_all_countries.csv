@@ -1,0 +1,71 @@
+country,antibiotic,antibiotic_cn,drug_class,n_tested,n_resistant,resistance_pct,ci_lower,ci_upper,recommendation_cn,recommendation_en
+China,ciprofloxacin,环丙沙星,氟喹诺酮类,2315,2115,91.4,90.1,92.4,❌ 不推荐经验性用药,Not recommended empirically
+China,ceftazidime,头孢他啶,头孢菌素类,2310,2010,87.0,85.6,88.3,❌ 不推荐经验性用药,Not recommended empirically
+China,amikacin,阿米卡星,氨基糖苷类,2313,1803,78.0,76.2,79.6,❌ 不推荐经验性用药,Not recommended empirically
+China,imipenem,亚胺培南,碳青霉烯类,2310,1891,81.9,80.2,83.4,❌ 不推荐经验性用药,Not recommended empirically
+China,tobramycin,妥布霉素,氨基糖苷类,2312,1560,67.5,65.5,69.4,❌ 不推荐经验性用药,Not recommended empirically
+China,levofloxacin,左氧氟沙星,氟喹诺酮类,2311,1940,83.9,82.4,85.4,❌ 不推荐经验性用药,Not recommended empirically
+China,tetracycline,四环素,四环素类,2309,1915,82.9,81.3,84.4,❌ 不推荐经验性用药,Not recommended empirically
+China,meropenem,美罗培南,碳青霉烯类,2302,1897,82.4,80.8,83.9,❌ 不推荐经验性用药,Not recommended empirically
+China,gentamicin,庆大霉素,氨基糖苷类,2045,1824,89.2,87.8,90.5,❌ 不推荐经验性用药,Not recommended empirically
+China,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,2043,1720,84.2,82.5,85.7,❌ 不推荐经验性用药,Not recommended empirically
+USA,ciprofloxacin,环丙沙星,氟喹诺酮类,1384,1118,80.8,78.6,82.8,❌ 不推荐经验性用药,Not recommended empirically
+USA,ceftazidime,头孢他啶,头孢菌素类,1380,872,63.2,60.6,65.7,❌ 不推荐经验性用药,Not recommended empirically
+USA,amikacin,阿米卡星,氨基糖苷类,1381,633,45.8,43.2,48.5,⚠️ 需药敏结果指导,Use with susceptibility testing
+USA,imipenem,亚胺培南,碳青霉烯类,1380,574,41.6,39.0,44.2,⚠️ 需药敏结果指导,Use with susceptibility testing
+USA,tobramycin,妥布霉素,氨基糖苷类,1376,836,60.8,58.1,63.3,❌ 不推荐经验性用药,Not recommended empirically
+USA,levofloxacin,左氧氟沙星,氟喹诺酮类,1371,941,68.6,66.1,71.0,❌ 不推荐经验性用药,Not recommended empirically
+USA,tetracycline,四环素,四环素类,1369,911,66.5,64.0,69.0,❌ 不推荐经验性用药,Not recommended empirically
+USA,meropenem,美罗培南,碳青霉烯类,1379,618,44.8,42.2,47.5,⚠️ 需药敏结果指导,Use with susceptibility testing
+USA,gentamicin,庆大霉素,氨基糖苷类,1361,1017,74.7,72.3,77.0,❌ 不推荐经验性用药,Not recommended empirically
+USA,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,1353,514,38.0,35.4,40.6,⚠️ 需药敏结果指导,Use with susceptibility testing
+Thailand,ciprofloxacin,环丙沙星,氟喹诺酮类,647,561,86.7,83.9,89.1,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,ceftazidime,头孢他啶,头孢菌素类,647,439,67.9,64.2,71.3,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,amikacin,阿米卡星,氨基糖苷类,647,453,70.0,66.4,73.4,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,imipenem,亚胺培南,碳青霉烯类,672,571,85.0,82.1,87.5,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,tobramycin,妥布霉素,氨基糖苷类,647,464,71.7,68.1,75.0,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,levofloxacin,左氧氟沙星,氟喹诺酮类,647,546,84.4,81.4,87.0,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,tetracycline,四环素,四环素类,647,556,85.9,83.0,88.4,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,meropenem,美罗培南,碳青霉烯类,647,543,83.9,80.9,86.6,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,gentamicin,庆大霉素,氨基糖苷类,523,397,75.9,72.1,79.4,❌ 不推荐经验性用药,Not recommended empirically
+Thailand,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,523,377,72.1,68.1,75.8,❌ 不推荐经验性用药,Not recommended empirically
+India,ciprofloxacin,环丙沙星,氟喹诺酮类,414,379,91.5,88.5,93.9,❌ 不推荐经验性用药,Not recommended empirically
+India,ceftazidime,头孢他啶,头孢菌素类,414,353,85.3,81.5,88.4,❌ 不推荐经验性用药,Not recommended empirically
+India,amikacin,阿米卡星,氨基糖苷类,414,367,88.6,85.2,91.4,❌ 不推荐经验性用药,Not recommended empirically
+India,imipenem,亚胺培南,碳青霉烯类,414,367,88.6,85.2,91.4,❌ 不推荐经验性用药,Not recommended empirically
+India,tobramycin,妥布霉素,氨基糖苷类,414,336,81.2,77.1,84.6,❌ 不推荐经验性用药,Not recommended empirically
+India,levofloxacin,左氧氟沙星,氟喹诺酮类,414,375,90.6,87.4,93.0,❌ 不推荐经验性用药,Not recommended empirically
+India,tetracycline,四环素,四环素类,414,358,86.5,82.8,89.4,❌ 不推荐经验性用药,Not recommended empirically
+India,meropenem,美罗培南,碳青霉烯类,414,367,88.6,85.2,91.4,❌ 不推荐经验性用药,Not recommended empirically
+India,gentamicin,庆大霉素,氨基糖苷类,319,243,76.2,71.2,80.5,❌ 不推荐经验性用药,Not recommended empirically
+India,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,318,273,85.8,81.6,89.3,❌ 不推荐经验性用药,Not recommended empirically
+France,ciprofloxacin,环丙沙星,氟喹诺酮类,454,438,96.5,94.4,97.8,❌ 不推荐经验性用药,Not recommended empirically
+France,ceftazidime,头孢他啶,头孢菌素类,454,309,68.1,63.6,72.2,❌ 不推荐经验性用药,Not recommended empirically
+France,amikacin,阿米卡星,氨基糖苷类,454,268,59.0,54.4,63.5,❌ 不推荐经验性用药,Not recommended empirically
+France,imipenem,亚胺培南,碳青霉烯类,454,370,81.5,77.7,84.8,❌ 不推荐经验性用药,Not recommended empirically
+France,tobramycin,妥布霉素,氨基糖苷类,454,252,55.5,50.9,60.0,❌ 不推荐经验性用药,Not recommended empirically
+France,levofloxacin,左氧氟沙星,氟喹诺酮类,454,401,88.3,85.0,91.0,❌ 不推荐经验性用药,Not recommended empirically
+France,tetracycline,四环素,四环素类,454,376,82.8,79.1,86.0,❌ 不推荐经验性用药,Not recommended empirically
+France,meropenem,美罗培南,碳青霉烯类,454,383,84.4,80.7,87.4,❌ 不推荐经验性用药,Not recommended empirically
+France,gentamicin,庆大霉素,氨基糖苷类,415,340,81.9,77.9,85.3,❌ 不推荐经验性用药,Not recommended empirically
+France,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,415,317,76.4,72.1,80.2,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,ciprofloxacin,环丙沙星,氟喹诺酮类,292,270,92.5,88.9,95.0,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,ceftazidime,头孢他啶,头孢菌素类,292,110,37.7,32.3,43.4,⚠️ 需药敏结果指导,Use with susceptibility testing
+Brazil,amikacin,阿米卡星,氨基糖苷类,292,181,62.0,56.3,67.4,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,imipenem,亚胺培南,碳青霉烯类,291,205,70.4,65.0,75.4,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,tobramycin,妥布霉素,氨基糖苷类,291,134,46.0,40.4,51.8,⚠️ 需药敏结果指导,Use with susceptibility testing
+Brazil,levofloxacin,左氧氟沙星,氟喹诺酮类,292,204,69.9,64.4,74.8,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,tetracycline,四环素,四环素类,291,174,59.8,54.1,65.3,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,meropenem,美罗培南,碳青霉烯类,291,206,70.8,65.3,75.7,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,gentamicin,庆大霉素,氨基糖苷类,225,133,59.1,52.6,65.3,❌ 不推荐经验性用药,Not recommended empirically
+Brazil,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,224,97,43.3,37.0,49.9,⚠️ 需药敏结果指导,Use with susceptibility testing
+Germany,ciprofloxacin,环丙沙星,氟喹诺酮类,251,184,73.3,67.5,78.4,❌ 不推荐经验性用药,Not recommended empirically
+Germany,ceftazidime,头孢他啶,头孢菌素类,250,147,58.8,52.6,64.7,❌ 不推荐经验性用药,Not recommended empirically
+Germany,amikacin,阿米卡星,氨基糖苷类,251,116,46.2,40.2,52.4,⚠️ 需药敏结果指导,Use with susceptibility testing
+Germany,imipenem,亚胺培南,碳青霉烯类,251,111,44.2,38.2,50.4,⚠️ 需药敏结果指导,Use with susceptibility testing
+Germany,tobramycin,妥布霉素,氨基糖苷类,252,125,49.6,43.5,55.7,⚠️ 需药敏结果指导,Use with susceptibility testing
+Germany,levofloxacin,左氧氟沙星,氟喹诺酮类,251,163,64.9,58.9,70.6,❌ 不推荐经验性用药,Not recommended empirically
+Germany,tetracycline,四环素,四环素类,250,153,61.2,55.0,67.0,❌ 不推荐经验性用药,Not recommended empirically
+Germany,meropenem,美罗培南,碳青霉烯类,252,116,46.0,40.0,52.2,⚠️ 需药敏结果指导,Use with susceptibility testing
+Germany,gentamicin,庆大霉素,氨基糖苷类,229,149,65.1,58.7,70.9,❌ 不推荐经验性用药,Not recommended empirically
+Germany,ampicillin/sulbactam,氨苄西林/舒巴坦,β-内酰胺酶抑制剂复合制剂,228,82,36.0,30.0,42.4,⚠️ 需药敏结果指导,Use with susceptibility testing

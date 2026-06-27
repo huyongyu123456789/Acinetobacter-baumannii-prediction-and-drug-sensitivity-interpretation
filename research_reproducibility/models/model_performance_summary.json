@@ -1,0 +1,55 @@
+{
+  "description": "XGBoost AMR prediction models for Acinetobacter baumannii (10 antibiotics)",
+  "data_source": "BV-BRC (n=12,408 isolates) + PubMLST (n=17,737 isolates)",
+  "antibiotics": ["ciprofloxacin","ceftazidime","amikacin","imipenem","tobramycin",
+                  "levofloxacin","tetracycline","meropenem","gentamicin","ampicillin_sulbactam"],
+  "models": {
+    "v1_full": {
+      "description": "Full model with genomic features (AMRFinder gene calls)",
+      "mean_auc": 0.9834,
+      "features": "genomic genes + metadata (country, year, source, host)",
+      "n_features": "variable (see feature_columns.json)",
+      "requires_wgs": true,
+      "per_antibiotic_auc": {
+        "ciprofloxacin": 0.9925, "ceftazidime": 0.9893, "amikacin": 0.9731,
+        "imipenem": 0.9941, "tobramycin": 0.9611, "levofloxacin": 0.9827,
+        "tetracycline": 0.9829, "meropenem": 0.9957, "gentamicin": 0.9798,
+        "ampicillin_sulbactam": 0.9832
+      }
+    },
+    "v2_meta": {
+      "description": "Metadata-only model (no genomic features)",
+      "mean_auc": 0.8884,
+      "features": "country (20 dummies) + source (8) + host (3) + year_norm + quality_enc + is_human + is_blood + is_resp",
+      "n_features": 36,
+      "requires_wgs": false,
+      "per_antibiotic_auc": {
+        "ciprofloxacin": 0.9061, "ceftazidime": 0.8909, "amikacin": 0.8576,
+        "imipenem": 0.9150, "tobramycin": 0.8489, "levofloxacin": 0.8923,
+        "tetracycline": 0.8889, "meropenem": 0.9171, "gentamicin": 0.8685,
+        "ampicillin_sulbactam": 0.8989
+      }
+    },
+    "v2_imputed": {
+      "description": "RECOMMENDED: Metadata + OXA/NDM probability imputation from PubMLST",
+      "mean_auc": 0.9034,
+      "features": "country (20) + source (8) + host (3) + year_norm + quality_enc + is_human + is_blood + is_resp + OXA23_prob + OXA58_prob + NDM_prob",
+      "n_features": 39,
+      "requires_wgs": false,
+      "imputation_source": "PubMLST (n=17,737), stratified by country × year_bin",
+      "per_antibiotic_auc": {
+        "ciprofloxacin": 0.9224, "ceftazidime": 0.9058, "amikacin": 0.8702,
+        "imipenem": 0.9331, "tobramycin": 0.8626, "levofloxacin": 0.9067,
+        "tetracycline": 0.9027, "meropenem": 0.9330, "gentamicin": 0.8830,
+        "ampicillin_sulbactam": 0.9141
+      }
+    }
+  },
+  "xgboost_hyperparameters": {
+    "n_estimators": 300, "max_depth": 6, "learning_rate": 0.05,
+    "subsample": 0.8, "colsample_bytree": 0.8,
+    "eval_metric": "logloss", "random_state": 42
+  },
+  "validation": "5-fold stratified cross-validation",
+  "generated": "2026-06-08"
+}
