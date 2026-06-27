@@ -1,112 +1,202 @@
 #!/usr/bin/env python3
 """
-predict_amr_cli.py — A. baumannii AMR Prediction Command-Line Tool
-鲍曼不动杆菌耐药性预测命令行工具
+predict_amr.py — A. baumannii AMR Prediction Command-Line Tool
 
-Usage / 用法:
-    python predict_amr_cli.py --input sample_input.csv --output predictions.csv
-    python predict_amr_cli.py --input data.csv --model v2_meta --threshold 0.6 --no-mdr
-
-Required input columns / 必需输入列:
-    country, collection_year, isolation_source, host
-
-Optional input columns / 可选输入列:
-    sample_id, genome_quality, gc_content, genome_length, contigs
-
-Author: Biomni / Phylo
-Version: 1.0.0
+Version 1.2.0 adds optional exploratory new/secondary antibiotic outputs.
+The original pretrained XGBoost models are retained without modification. New-agent
+outputs are clearly labelled as rule-based risk estimates, not retrained models.
 """
 
+from __future__ import annotations
+
 import argparse
-import sys
 import os
 import pickle
+import sys
 import warnings
 from datetime import datetime
+from pathlib import Path
+from typing import Any
 
-import pandas as pd
-import numpy as np
 import joblib
+import numpy as np
+import pandas as pd
 
-warnings.filterwarnings('ignore')
+warnings.filterwarnings("ignore")
 
-# ── Constants ──────────────────────────────────────────────────────────────────
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 
 ANTIBIOTICS = [
-    'ciprofloxacin', 'ceftazidime', 'amikacin', 'imipenem', 'tobramycin',
-    'levofloxacin', 'tetracycline', 'meropenem', 'gentamicin', 'ampicillin_sulbactam'
+    "ciprofloxacin", "ceftazidime", "amikacin", "imipenem", "tobramycin",
+    "levofloxacin", "tetracycline", "meropenem", "gentamicin", "ampicillin_sulbactam",
 ]
-AB_DISPLAY = ['CIP', 'CAZ', 'AMK', 'IPM', 'TOB', 'LVX', 'TET', 'MEM', 'GEN', 'SAM']
+AB_DISPLAY = ["CIP", "CAZ", "AMK", "IPM", "TOB", "LVX", "TET", "MEM", "GEN", "SAM"]
+AB_TO_DISPLAY = dict(zip(ANTIBIOTICS, AB_DISPLAY))
+DISPLAY_TO_AB = {v: k for k, v in AB_TO_DISPLAY.items()}
+
 AB_CLASS = {
-    'ciprofloxacin': 'Fluoroquinolone', 'levofloxacin': 'Fluoroquinolone',
-    'ceftazidime': 'Cephalosporin',
-    'amikacin': 'Aminoglycoside', 'tobramycin': 'Aminoglycoside', 'gentamicin': 'Aminoglycoside',
-    'imipenem': 'Carbapenem', 'meropenem': 'Carbapenem',
-    'tetracycline': 'Tetracycline',
-    'ampicillin_sulbactam': 'BL_inhibitor'
+    "ciprofloxacin": "Fluoroquinolone", "levofloxacin": "Fluoroquinolone",
+    "ceftazidime": "Cephalosporin",
+    "amikacin": "Aminoglycoside", "tobramycin": "Aminoglycoside", "gentamicin": "Aminoglycoside",
+    "imipenem": "Carbapenem", "meropenem": "Carbapenem",
+    "tetracycline": "Tetracycline",
+    "ampicillin_sulbactam": "BL_inhibitor",
 }
 TOP_COUNTRIES = [
-    'China', 'USA', 'Thailand', 'India', 'France', 'Mexico', 'Brazil',
-    'Germany', 'South Africa', 'Sudan', 'South Korea', 'Australia',
-    'Vietnam', 'Russia', 'Saudi Arabia', 'Pakistan', 'Switzerland',
-    'Malaysia', 'Belgium', 'Chile'
+    "China", "USA", "Thailand", "India", "France", "Mexico", "Brazil",
+    "Germany", "South Africa", "Sudan", "South Korea", "Australia",
+    "Vietnam", "Russia", "Saudi Arabia", "Pakistan", "Switzerland",
+    "Malaysia", "Belgium", "Chile",
 ]
-SOURCE_CATS = ['blood', 'csf', 'environment', 'other', 'respiratory', 'swab', 'urine', 'wound']
-HOST_CATS = ['environment', 'human', 'other']
+SOURCE_CATS = ["blood", "csf", "environment", "other", "respiratory", "swab", "urine", "wound"]
+HOST_CATS = ["environment", "human", "other"]
 
-# Feature lists per model version
 FEAT_COLS_V2_IMPUTED = (
-    [f'country_{c}' for c in TOP_COUNTRIES] +
-    [f'source_{s}'  for s in SOURCE_CATS] +
-    [f'host_{h}'    for h in HOST_CATS] +
-    ['year_norm', 'quality_enc', 'gc_content', 'genome_length', 'contigs'] +
-    ['OXA23_prob', 'OXA58_prob', 'NDM_prob']
+    [f"country_{c}" for c in TOP_COUNTRIES]
+    + [f"source_{s}" for s in SOURCE_CATS]
+    + [f"host_{h}" for h in HOST_CATS]
+    + ["year_norm", "quality_enc", "gc_content", "genome_length", "contigs"]
+    + ["OXA23_prob", "OXA58_prob", "NDM_prob"]
 )
 FEAT_COLS_V2_META = (
-    [f'country_{c}' for c in TOP_COUNTRIES] +
-    [f'source_{s}'  for s in SOURCE_CATS] +
-    [f'host_{h}'    for h in HOST_CATS] +
-    ['year_norm', 'quality_enc', 'gc_content', 'genome_length', 'contigs']
+    [f"country_{c}" for c in TOP_COUNTRIES]
+    + [f"source_{s}" for s in SOURCE_CATS]
+    + [f"host_{h}" for h in HOST_CATS]
+    + ["year_norm", "quality_enc", "gc_content", "genome_length", "contigs"]
 )
 
-# ── Helper functions ───────────────────────────────────────────────────────────
+BIOAB_SUPPORTED_CONTEXT_AB = {"ciprofloxacin", "ceftazidime", "amikacin", "imipenem", "meropenem"}
+BIOAB_GENE_COL_ALIASES = {
+    "OXA-23": ["blaOXA-23", "blaOXA_23", "OXA23", "OXA_23", "oxa23"],
+    "OXA-24": ["blaOXA-24", "blaOXA_24", "OXA24", "OXA_24", "oxa24"],
+    "OXA-58": ["blaOXA-58", "blaOXA_58", "OXA58", "OXA_58", "oxa58"],
+    "NDM": ["blaNDM", "blaNDM_1", "NDM", "ndm"],
+}
 
-def year_bin(y):
+# Exploratory new/secondary agents. These are not backed by supplied joblib models.
+# Bio-ab-derived baselines use secondary AST coverage where available; other agents use
+# conservative literature/clinical-context priors and gene-marker rules.
+NEW_AGENT_META = {
+    "cefiderocol": {
+        "abbr": "FDC",
+        "class": "Siderophore cephalosporin",
+        "baseline_risk": 0.22,
+        "source": "rule_only_no_training_label",
+        "notes": "Exploratory CRAB reserve-agent risk estimate; no local Bio-ab AST label in this package.",
+    },
+    "sulbactam_durlobactam": {
+        "abbr": "SUL_DUR",
+        "class": "Sulbactam + diazabicyclooctane beta-lactamase inhibitor",
+        "baseline_risk": 0.05,
+        "source": "rule_only_no_training_label",
+        "notes": "Exploratory estimate; MBL markers strongly increase resistance-risk flag.",
+    },
+    "tigecycline": {
+        "abbr": "TGC",
+        "class": "Glycylcycline",
+        "baseline_risk": 0.045,
+        "source": "Bio-ab secondary AST prior: n=353, R=4.5%",
+        "notes": "Secondary Bio-ab coverage; not a trained model.",
+    },
+    "minocycline": {
+        "abbr": "MIN",
+        "class": "Tetracycline",
+        "baseline_risk": 0.592,
+        "source": "Bio-ab secondary AST prior: n=174, R=59.2%",
+        "notes": "Secondary Bio-ab coverage; not a trained model.",
+    },
+    "colistin": {
+        "abbr": "COL",
+        "class": "Polymyxin",
+        "baseline_risk": 0.150,
+        "source": "Bio-ab secondary AST prior: n=180, R=15.0%",
+        "notes": "Secondary Bio-ab coverage; lpx/pmr markers override upward when present.",
+    },
+    "cefepime": {
+        "abbr": "FEP",
+        "class": "Fourth-generation cephalosporin",
+        "baseline_risk": 0.846,
+        "source": "Bio-ab secondary AST prior: n=247, R=84.6%",
+        "notes": "Secondary Bio-ab coverage; not a trained model.",
+    },
+    "eravacycline": {
+        "abbr": "ERV",
+        "class": "Fluorocycline",
+        "baseline_risk": 0.15,
+        "source": "rule_only_no_training_label",
+        "notes": "Exploratory tetracycline-class risk estimate; no local Bio-ab AST label in this package.",
+    },
+    "plazomicin": {
+        "abbr": "PLZ",
+        "class": "Next-generation aminoglycoside",
+        "baseline_risk": 0.30,
+        "source": "rule_only_no_training_label",
+        "notes": "Exploratory aminoglycoside-class risk estimate; armA/rmt markers override upward when present.",
+    },
+}
+NEW_AGENT_ORDER = [
+    "cefiderocol", "sulbactam_durlobactam", "tigecycline", "minocycline",
+    "colistin", "cefepime", "eravacycline", "plazomicin",
+]
+NEW_AGENT_MARKER_ALIASES = {
+    "MBL": ["blaNDM", "NDM", "ndm", "blaVIM", "VIM", "blaIMP", "IMP"],
+    "OXA23": ["blaOXA-23", "blaOXA_23", "OXA23", "OXA_23", "oxa23"],
+    "OXA24": ["blaOXA-24", "blaOXA_24", "OXA24", "OXA_24", "oxa24"],
+    "OXA58": ["blaOXA-58", "blaOXA_58", "OXA58", "OXA_58", "oxa58"],
+    "TET_EFFLUX": ["tetB", "TetB", "tet39", "Tet39", "tetA", "TetA", "tetM", "TetM", "tetR", "TetR_regulator", "adeB", "adeJ", "adeH", "adeABC", "adeIJK", "adeFGH"],
+    "TETX": ["tetX", "TetX", "tetX3", "tetX4", "tetX5"],
+    "COLISTIN": ["mcr", "mcr1", "mcr_1", "pmrA", "pmrB", "pmrA_mut", "pmrB_mut", "lpxA", "lpxC", "lpxD", "colistin_resistance_marker"],
+    "AMINOGLYCOSIDE_HIGH": ["armA", "ArmA", "rmtA", "rmtB", "rmtC", "rmtD", "rmtF", "16S_methyltransferase"],
+    "AMINOGLYCOSIDE_OTHER": ["aac", "aac3", "AAC3", "aac6", "AAC6_Ib", "aph", "APH3", "APH6", "aad", "ANT3"],
+    "BETA_LACTAMASE": ["blaTEM", "TEM", "blaPER", "PER", "blaADC", "ADC", "blaCARB", "CARB", "ESBL"],
+    "CEFIDEROCOL_RISK": ["blaPER", "PER", "cirA", "piuA", "pirA", "tonB", "PBP3", "pbp3_mut"],
+}
+
+
+def year_bin(y: Any) -> str:
     if pd.isna(y):
-        return 'unknown'
+        return "unknown"
     y = int(y)
-    if y < 2010: return 'pre2010'
-    if y < 2015: return '2010-2014'
-    if y < 2020: return '2015-2019'
-    return '2020+'
+    if y < 2010:
+        return "pre2010"
+    if y < 2015:
+        return "2010-2014"
+    if y < 2020:
+        return "2015-2019"
+    return "2020+"
 
 
-def encode_source(s):
+def encode_source(s: Any) -> str:
     if pd.isna(s):
-        return 'other'
+        return "other"
     s = str(s).lower()
-    if any(k in s for k in ['blood', 'bacter', 'septic']): return 'blood'
-    if any(k in s for k in ['sputum', 'bronch', 'trachea', 'lung', 'respir', 'balf', 'throat']): return 'respiratory'
-    if any(k in s for k in ['urine', 'urin', 'bladder']): return 'urine'
-    if any(k in s for k in ['wound', 'skin', 'soft', 'abscess']): return 'wound'
-    if any(k in s for k in ['csf', 'cerebro', 'spinal']): return 'csf'
-    if any(k in s for k in ['swab', 'nasal', 'rectal', 'screen']): return 'swab'
-    if any(k in s for k in ['environ', 'water', 'soil']): return 'environment'
-    return 'other'
+    if any(k in s for k in ["blood", "bacter", "septic"]):
+        return "blood"
+    if any(k in s for k in ["sputum", "bronch", "trachea", "lung", "respir", "balf", "throat"]):
+        return "respiratory"
+    if any(k in s for k in ["urine", "urin", "bladder"]):
+        return "urine"
+    if any(k in s for k in ["wound", "skin", "soft", "abscess"]):
+        return "wound"
+    if any(k in s for k in ["csf", "cerebro", "spinal"]):
+        return "csf"
+    if any(k in s for k in ["swab", "nasal", "rectal", "screen"]):
+        return "swab"
+    if any(k in s for k in ["environ", "water", "soil"]):
+        return "environment"
+    return "other"
 
 
-def load_imputation_dicts(models_dir):
-    """Load OXA imputation lookup tables from models/v2_imputed/imputation_dicts.pkl"""
-    pkl_path = os.path.join(models_dir, 'imputation_dicts.pkl')
+def load_imputation_dicts(models_dir: str):
+    pkl_path = os.path.join(models_dir, "imputation_dicts.pkl")
     if not os.path.exists(pkl_path):
         raise FileNotFoundError(
             f"Imputation dictionary not found: {pkl_path}\n"
-            f"Expected at: models/v2_imputed/imputation_dicts.pkl"
+            "Expected at: models/v2_imputed/imputation_dicts.pkl"
         )
-    with open(pkl_path, 'rb') as f:
+    with open(pkl_path, "rb") as f:
         imp = pickle.load(f)
-    return imp['cy'], imp['c'], imp['cont'], imp['global'], imp['continent_map']
+    return imp["cy"], imp["c"], imp["cont"], imp["global"], imp["continent_map"]
 
 
 def get_oxa_prob(country, year, gene, cy_dict, c_dict, cont_dict, global_means, continent_map):
@@ -116,57 +206,49 @@ def get_oxa_prob(country, year, gene, cy_dict, c_dict, cont_dict, global_means, 
         return float(cy_dict[key][gene])
     if country in c_dict and gene in c_dict[country]:
         return float(c_dict[country][gene])
-    continent = continent_map.get(country, 'Unknown')
+    continent = continent_map.get(country, "Unknown")
     if continent in cont_dict and gene in cont_dict[continent]:
         return float(cont_dict[continent][gene])
     return float(global_means.get(gene, 0.35))
 
 
-def build_features(df, model_version, cy_dict=None, c_dict=None,
-                   cont_dict=None, global_means=None, continent_map=None):
-    """Build feature matrix from input dataframe."""
+def build_features(df, model_version, cy_dict=None, c_dict=None, cont_dict=None, global_means=None, continent_map=None):
     d = df.copy()
-
-    # Country dummies
     for c in TOP_COUNTRIES:
-        d[f'country_{c}'] = (d['country'] == c).astype(int)
+        d[f"country_{c}"] = (d["country"] == c).astype(int)
 
-    # Source encoding
-    d['source_enc'] = d['isolation_source'].apply(encode_source)
+    d["source_enc"] = d["isolation_source"].apply(encode_source)
     for s in SOURCE_CATS:
-        d[f'source_{s}'] = (d['source_enc'] == s).astype(int)
+        d[f"source_{s}"] = (d["source_enc"] == s).astype(int)
 
-    # Host encoding
-    host_raw = d['host'].fillna('other').str.lower().str.strip()
-    d['host_enc'] = host_raw.apply(
-        lambda x: 'human' if ('human' in x or 'homo' in x)
-        else ('environment' if 'environ' in x else 'other')
+    host_raw = d["host"].fillna("other").astype(str).str.lower().str.strip()
+    d["host_enc"] = host_raw.apply(
+        lambda x: "human" if ("human" in x or "homo" in x)
+        else ("environment" if "environ" in x else "other")
     )
     for h in HOST_CATS:
-        d[f'host_{h}'] = (d['host_enc'] == h).astype(int)
+        d[f"host_{h}"] = (d["host_enc"] == h).astype(int)
 
-    # Numeric features
-    d['year_norm']   = ((d['collection_year'] - 1990) / 36).clip(0, 1).fillna(0.5)
-    d['quality_enc'] = (d.get('genome_quality', pd.Series(['Good'] * len(d), index=d.index)) == 'Good').astype(int)
+    d["year_norm"] = ((d["collection_year"] - 1990) / 36).clip(0, 1).fillna(0.5)
+    quality = d.get("genome_quality", pd.Series(["Good"] * len(d), index=d.index))
+    d["quality_enc"] = quality.fillna("Good").astype(str).str.lower().eq("good").astype(int)
 
-    # Genomic assembly stats (use medians if not provided)
-    for col, default in [('gc_content', 39.0), ('genome_length', 4000000.0), ('contigs', 100.0)]:
+    for col, default in [("gc_content", 39.0), ("genome_length", 4000000.0), ("contigs", 100.0)]:
         if col in d.columns:
-            d[col] = pd.to_numeric(d[col], errors='coerce').fillna(default)
+            d[col] = pd.to_numeric(d[col], errors="coerce").fillna(default)
         else:
             d[col] = default
 
-    # OXA imputation (v2_imputed only)
-    if model_version == 'v2_imputed':
-        d['OXA23_prob'] = d.apply(
-            lambda r: get_oxa_prob(r['country'], r['collection_year'], 'OXA-23',
-                                   cy_dict, c_dict, cont_dict, global_means, continent_map), axis=1)
-        d['OXA58_prob'] = d.apply(
-            lambda r: get_oxa_prob(r['country'], r['collection_year'], 'OXA-58',
-                                   cy_dict, c_dict, cont_dict, global_means, continent_map), axis=1)
-        d['NDM_prob']   = d.apply(
-            lambda r: get_oxa_prob(r['country'], r['collection_year'], 'NDM',
-                                   cy_dict, c_dict, cont_dict, global_means, continent_map), axis=1)
+    if model_version == "v2_imputed":
+        d["OXA23_prob"] = d.apply(
+            lambda r: get_oxa_prob(r["country"], r["collection_year"], "OXA-23", cy_dict, c_dict, cont_dict, global_means, continent_map), axis=1
+        )
+        d["OXA58_prob"] = d.apply(
+            lambda r: get_oxa_prob(r["country"], r["collection_year"], "OXA-58", cy_dict, c_dict, cont_dict, global_means, continent_map), axis=1
+        )
+        d["NDM_prob"] = d.apply(
+            lambda r: get_oxa_prob(r["country"], r["collection_year"], "NDM", cy_dict, c_dict, cont_dict, global_means, continent_map), axis=1
+        )
         feat_cols = FEAT_COLS_V2_IMPUTED
     else:
         feat_cols = FEAT_COLS_V2_META
@@ -174,229 +256,532 @@ def build_features(df, model_version, cy_dict=None, c_dict=None,
     return d[feat_cols].fillna(0)
 
 
+def truthy(value: Any) -> bool:
+    if pd.isna(value):
+        return False
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        return float(value) > 0
+    return str(value).strip().lower() in {"1", "true", "yes", "y", "present", "positive", "+"}
+
+
+def find_gene_present(row: pd.Series, gene_key: str) -> bool:
+    for col in BIOAB_GENE_COL_ALIASES[gene_key]:
+        if col in row.index and truthy(row[col]):
+            return True
+    return False
+
+
+def find_any_marker(row: pd.Series, marker_key: str) -> bool:
+    """Return True when any configured marker column is present/positive.
+
+    The function intentionally supports broad aliases because public AMR callers and
+    manually curated CSV files often use slightly different gene names.
+    """
+    for col in NEW_AGENT_MARKER_ALIASES.get(marker_key, []):
+        if col in row.index and truthy(row[col]):
+            return True
+    return False
+
+
+def genotype_has(row: pd.Series, tokens: list[str]) -> bool:
+    gt = infer_genotype(row)
+    if not gt:
+        return False
+    gt_upper = gt.upper()
+    return any(token.upper() in gt_upper for token in tokens)
+
+
+def clamp_prob(value: float, low: float = 0.01, high: float = 0.99) -> float:
+    return float(max(low, min(high, value)))
+
+
+def assess_new_agent(row: pd.Series, agent: str) -> tuple[float, str, str]:
+    """Exploratory resistance-risk estimate for secondary/new agents.
+
+    Returns (probability-like risk, evidence level, short reason). These outputs
+    are not XGBoost predictions and must not be interpreted as clinical AST calls.
+    """
+    meta = NEW_AGENT_META[agent]
+    score = float(meta["baseline_risk"])
+    reasons = [meta["source"]]
+
+    has_mbl = genotype_has(row, ["NDM", "VIM", "IMP"]) or find_any_marker(row, "MBL")
+    has_oxa23 = genotype_has(row, ["OXA-23"]) or find_any_marker(row, "OXA23")
+    has_oxa24 = genotype_has(row, ["OXA-24"]) or find_any_marker(row, "OXA24")
+    has_oxa58 = genotype_has(row, ["OXA-58"]) or find_any_marker(row, "OXA58")
+    has_any_cp = has_mbl or has_oxa23 or has_oxa24 or has_oxa58
+    has_tet_efflux = find_any_marker(row, "TET_EFFLUX")
+    has_tetx = find_any_marker(row, "TETX")
+    has_col_marker = find_any_marker(row, "COLISTIN")
+    has_aminogly_high = find_any_marker(row, "AMINOGLYCOSIDE_HIGH")
+    has_aminogly_other = find_any_marker(row, "AMINOGLYCOSIDE_OTHER")
+    has_betalactamase = find_any_marker(row, "BETA_LACTAMASE")
+    has_fdc_marker = find_any_marker(row, "CEFIDEROCOL_RISK")
+
+    if agent == "sulbactam_durlobactam":
+        if has_mbl:
+            score = max(score, 0.92)
+            reasons.append("MBL marker present: durlobactam does not restore activity against metallo-beta-lactamases")
+        elif has_oxa23 or has_oxa24 or has_oxa58:
+            score = max(score, 0.08)
+            reasons.append("OXA carbapenemase context; kept as low-to-moderate rule risk")
+        else:
+            score = min(score, 0.04)
+            reasons.append("no acquired carbapenemase marker supplied")
+
+    elif agent == "cefiderocol":
+        if has_mbl:
+            score += 0.18
+            reasons.append("MBL marker present")
+        if has_oxa23 or has_oxa24 or has_oxa58:
+            score += 0.08
+            reasons.append("OXA carbapenemase marker present")
+        if has_fdc_marker:
+            score += 0.18
+            reasons.append("cefiderocol-associated risk marker supplied")
+        if has_mbl and (has_oxa23 or has_oxa24 or has_oxa58):
+            score += 0.07
+            reasons.append("multiple carbapenemase-marker context")
+
+    elif agent == "tigecycline":
+        if has_tetx:
+            score = max(score, 0.85)
+            reasons.append("tetX marker supplied")
+        elif has_tet_efflux:
+            score = max(score, 0.28)
+            reasons.append("tetracycline/efflux marker supplied")
+
+    elif agent == "minocycline":
+        if has_tetx:
+            score = max(score, 0.90)
+            reasons.append("tetX marker supplied")
+        elif has_tet_efflux:
+            score = max(score, 0.76)
+            reasons.append("tetracycline/efflux marker supplied")
+
+    elif agent == "eravacycline":
+        if has_tetx:
+            score = max(score, 0.80)
+            reasons.append("tetX marker supplied")
+        elif has_tet_efflux:
+            score = max(score, 0.38)
+            reasons.append("tetracycline/efflux marker supplied")
+
+    elif agent == "colistin":
+        if has_col_marker:
+            score = max(score, 0.82)
+            reasons.append("colistin-associated lpx/pmr/mcr marker supplied")
+
+    elif agent == "cefepime":
+        if has_mbl or has_oxa23 or has_oxa24 or has_oxa58 or has_betalactamase:
+            score = max(score, 0.88)
+            reasons.append("beta-lactamase/carbapenemase marker supplied")
+        elif not has_any_cp:
+            score = min(score, 0.72)
+            reasons.append("no acquired carbapenemase marker supplied; baseline reduced")
+
+    elif agent == "plazomicin":
+        if has_aminogly_high:
+            score = max(score, 0.88)
+            reasons.append("16S methyltransferase/armA/rmt marker supplied")
+        elif has_aminogly_other:
+            score = max(score, 0.58)
+            reasons.append("aminoglycoside-modifying enzyme marker supplied")
+
+    evidence = "Bio-ab_secondary_prior" if str(meta["source"]).startswith("Bio-ab") else "rule_only_no_training_label"
+    if any(x in reasons[-1] for x in ["marker", "MBL", "tetX", "lpx", "pmr", "mcr", "beta-lactamase"]):
+        evidence += "+marker_adjusted"
+    return clamp_prob(score), evidence, "; ".join(reasons)
+
+
+def add_new_agent_columns(df: pd.DataFrame, results: pd.DataFrame, threshold: float) -> pd.DataFrame:
+    """Append rule-based exploratory outputs for selected new/secondary agents."""
+    for agent in NEW_AGENT_ORDER:
+        probs = []
+        evidence_levels = []
+        reasons = []
+        for _, row in df.iterrows():
+            prob, evidence, reason = assess_new_agent(row, agent)
+            probs.append(prob)
+            evidence_levels.append(evidence)
+            reasons.append(reason)
+        results[f"{agent}_rule_prob"] = np.round(probs, 4)
+        results[f"{agent}_rule_pred"] = (np.array(probs) > threshold).astype(int)
+        results[f"{agent}_rule_class"] = results[f"{agent}_rule_pred"].map({1: "elevated_Risk", 0: "lower_Risk"})
+        results[f"{agent}_rule_evidence"] = evidence_levels
+        results[f"{agent}_rule_reason"] = reasons
+    return results
+
+
+def normalize_genotype(value: Any) -> str | None:
+    if value is None or pd.isna(value):
+        return None
+    text = str(value).strip()
+    if not text or text.lower() in {"nan", "none", "unknown", "na"}:
+        return None
+    normalized_key = text.lower().replace("-", "_").replace(" ", "_")
+    if normalized_key in {"no_acquired_cp", "no_cp", "none_acquired_cp", "carbapenemase_negative"}:
+        return "No_acquired_CP"
+    text = text.replace("bla", "").replace("OXA23", "OXA-23").replace("OXA24", "OXA-24").replace("OXA58", "OXA-58")
+    text = text.replace("_", "-")
+    return text
+
+
+def infer_genotype(row: pd.Series) -> str | None:
+    for col in ["carbapenemase_genotype", "genotype", "bioab_genotype"]:
+        if col in row.index:
+            gt = normalize_genotype(row[col])
+            if gt:
+                return gt
+    parts = []
+    for gene in ["OXA-23", "OXA-24", "OXA-58", "NDM"]:
+        if find_gene_present(row, gene):
+            parts.append(gene)
+    if not parts:
+        # Only call this explicit absence if at least one recognized gene column was provided.
+        if any(alias in row.index for aliases in BIOAB_GENE_COL_ALIASES.values() for alias in aliases):
+            return "No_acquired_CP"
+        return None
+    return "+".join(parts)
+
+
+def infer_gene_state(row: pd.Series) -> str | None:
+    for col in ["bioab_gene_state", "gene_state", "g_state"]:
+        if col in row.index and not pd.isna(row[col]):
+            val = str(row[col]).strip()
+            if val:
+                return val
+    gt = infer_genotype(row)
+    if not gt:
+        return None
+    gt_up = gt.upper()
+    has_oxa23 = "OXA-23" in gt_up
+    has_oxa24 = "OXA-24" in gt_up
+    has_oxa58 = "OXA-58" in gt_up
+    has_ndm = "NDM" in gt_up
+    if gt == "No_acquired_CP" or "NO_ACQUIRED" in gt_up:
+        return "G0"
+    if has_oxa23 and has_ndm:
+        return "G3"
+    if has_oxa23:
+        return "G1"
+    if has_ndm:
+        return "G2"
+    if has_oxa24:
+        return "G4"
+    if has_oxa58:
+        return "G5"
+    return None
+
+
+def infer_bioab_state(row: pd.Series) -> str | None:
+    for col in ["bioab_state", "state", "s_state"]:
+        if col in row.index and not pd.isna(row[col]):
+            val = str(row[col]).strip()
+            if val:
+                return val
+    return None
+
+
+def load_bioab_context(reference_dir: str | Path) -> dict[str, pd.DataFrame]:
+    ref = Path(reference_dir)
+    context = {}
+    files = {
+        "gene_state": "bioab_gene_state_rs_rates.tsv",
+        "state": "bioab_state_stratified_rs_rates.tsv",
+        "genotype": "bioab_genotype_risk_summary.tsv",
+    }
+    for key, name in files.items():
+        path = ref / name
+        if path.exists():
+            context[key] = pd.read_csv(path, sep="\t")
+    return context
+
+
+def get_bioab_prior(row: pd.Series, ab: str, context: dict[str, pd.DataFrame]) -> float | None:
+    abbr = AB_TO_DISPLAY.get(ab)
+    if abbr is None:
+        return None
+    state = infer_bioab_state(row)
+    if state and "state" in context:
+        table = context["state"]
+        hit = table[(table["antibiotic"] == abbr) & (table["state"].astype(str) == state)]
+        if not hit.empty:
+            return float(hit.iloc[0]["rate_R"])
+    gene_state = infer_gene_state(row)
+    if gene_state and "gene_state" in context:
+        table = context["gene_state"]
+        hit = table[(table["antibiotic"] == abbr) & (table["gene_state"].astype(str) == gene_state)]
+        if not hit.empty:
+            return float(hit.iloc[0]["rate_R"])
+    return None
+
+
+def add_bioab_profile_columns(df: pd.DataFrame, results: pd.DataFrame, reference_dir: str | Path) -> pd.DataFrame:
+    geno_path = Path(reference_dir) / "bioab_genotype_risk_summary.tsv"
+    genotype_table = pd.read_csv(geno_path, sep="\t") if geno_path.exists() else pd.DataFrame()
+    genotype_lookup = {}
+    if not genotype_table.empty:
+        genotype_lookup = {str(r["genotype"]): r for _, r in genotype_table.iterrows()}
+
+    genotypes = []
+    gene_states = []
+    states = []
+    risk_scores = []
+    risk_categories = []
+    for _, row in df.iterrows():
+        gt = infer_genotype(row)
+        gs = infer_gene_state(row)
+        st = infer_bioab_state(row)
+        genotypes.append(gt if gt else "NA")
+        gene_states.append(gs if gs else "NA")
+        states.append(st if st else "NA")
+        rec = genotype_lookup.get(gt) if gt else None
+        if rec is not None:
+            risk_scores.append(float(rec["mean_total_score"]))
+            risk_categories.append(str(rec["dominant_risk_category"]))
+        else:
+            risk_scores.append(np.nan)
+            risk_categories.append("NA")
+    results["bioab_genotype"] = genotypes
+    results["bioab_gene_state"] = gene_states
+    results["bioab_state"] = states
+    results["bioab_mean_total_score"] = np.round(risk_scores, 3)
+    results["bioab_risk_category"] = risk_categories
+    return results
+
+
 def mdr_classify(row, threshold=0.5):
-    """
-    MDR/XDR classification per ECDC/CDC 2012 criteria for A. baumannii.
-    MDR: resistant to ≥3 antibiotic classes
-    XDR: resistant to ≥8/10 antibiotics (≤2 susceptible)
-    PDR: resistant to all 10 antibiotics
-    """
     resistant_classes = set()
     n_resistant = 0
     for ab in ANTIBIOTICS:
-        if row.get(f'{ab}_pred', 0) == 1:
+        if row.get(f"{ab}_pred", 0) == 1:
             n_resistant += 1
             resistant_classes.add(AB_CLASS[ab])
     n_classes = len(resistant_classes)
-    if n_resistant == 10:   return 'PDR'
-    elif n_resistant >= 8:  return 'XDR'
-    elif n_classes >= 3:    return 'MDR'
-    else:                   return 'Non-MDR'
+    if n_resistant == 10:
+        return "PDR"
+    if n_resistant >= 8:
+        return "XDR"
+    if n_classes >= 3:
+        return "MDR"
+    return "Non-MDR"
 
 
 def validate_input(df):
-    """Validate required columns and warn about missing optional ones."""
-    required = ['country', 'collection_year', 'isolation_source', 'host']
+    required = ["country", "collection_year", "isolation_source", "host"]
     missing_required = [c for c in required if c not in df.columns]
     if missing_required:
         print(f"[ERROR] Missing required columns: {missing_required}", file=sys.stderr)
         print(f"        Required: {required}", file=sys.stderr)
         sys.exit(1)
 
-    optional = ['sample_id', 'genome_quality', 'gc_content', 'genome_length', 'contigs']
+    optional = ["sample_id", "genome_quality", "gc_content", "genome_length", "contigs"]
     missing_optional = [c for c in optional if c not in df.columns]
     if missing_optional:
         print(f"[WARN]  Optional columns not found (using defaults): {missing_optional}")
 
-    # Check for unknown countries
-    known_countries = set(TOP_COUNTRIES)
-    unknown = df['country'].dropna().unique()
-    unknown = [c for c in unknown if c not in known_countries]
+    unknown = [c for c in df["country"].dropna().unique() if c not in set(TOP_COUNTRIES)]
     if unknown:
-        print(f"[WARN]  Unknown countries (will use global mean for OXA imputation): {unknown}")
+        print(f"[WARN]  Unknown countries (use global mean for OXA/NDM imputation): {unknown}")
 
-    # Check year range
-    years = pd.to_numeric(df['collection_year'], errors='coerce')
+    years = pd.to_numeric(df["collection_year"], errors="coerce")
     if years.isna().any():
         print(f"[WARN]  {years.isna().sum()} rows have missing/invalid collection_year (will use median)")
     if (years < 1990).any() or (years > 2030).any():
-        print(f"[WARN]  Some collection_year values outside expected range 1990-2030")
-
+        print("[WARN]  Some collection_year values outside expected range 1990-2030")
     return df
 
 
-# ── Main prediction function ───────────────────────────────────────────────────
-
-def run_prediction(input_path, output_path, models_dir, model_version, threshold, add_mdr, verbose):
-    """Main prediction pipeline."""
-
-    # 1. Load input
+def run_prediction(input_path, output_path, models_dir, model_version, threshold, add_mdr, verbose,
+                   bioab_context=False, bioab_weight=0.25, reference_dir="./reference",
+                   new_agents=False, new_agent_threshold=None):
     print(f"[INFO]  Loading input: {input_path}")
     try:
         df = pd.read_csv(input_path)
     except Exception as e:
         print(f"[ERROR] Cannot read input file: {e}", file=sys.stderr)
         sys.exit(1)
-
     if len(df) == 0:
         print("[ERROR] Input file is empty.", file=sys.stderr)
         sys.exit(1)
 
     print(f"[INFO]  Input: {len(df)} isolates, {len(df.columns)} columns")
-
-    # 2. Validate
     df = validate_input(df)
 
-    # Add sample_id if missing
-    if 'sample_id' not in df.columns:
-        df.insert(0, 'sample_id', [f'ISOLATE_{i+1:04d}' for i in range(len(df))])
+    if "sample_id" not in df.columns:
+        df.insert(0, "sample_id", [f"ISOLATE_{i+1:04d}" for i in range(len(df))])
         print(f"[INFO]  Auto-generated sample_id (ISOLATE_0001 ... ISOLATE_{len(df):04d})")
 
-    # Coerce types
-    df['collection_year'] = pd.to_numeric(df['collection_year'], errors='coerce')
-    year_median = df['collection_year'].median()
-    df['collection_year'] = df['collection_year'].fillna(year_median)
+    df["collection_year"] = pd.to_numeric(df["collection_year"], errors="coerce")
+    year_median = df["collection_year"].median()
+    if pd.isna(year_median):
+        year_median = 2020
+    df["collection_year"] = df["collection_year"].fillna(year_median)
 
-    # 3. Load imputation dicts (v2_imputed only)
     cy_dict = c_dict = cont_dict = global_means = continent_map = None
-    if model_version == 'v2_imputed':
-        imp_dir = os.path.join(models_dir, 'v2_imputed')
-        print(f"[INFO]  Loading OXA imputation tables from: {imp_dir}")
+    if model_version == "v2_imputed":
+        imp_dir = os.path.join(models_dir, "v2_imputed")
+        print(f"[INFO]  Loading OXA/NDM imputation tables from: {imp_dir}")
         cy_dict, c_dict, cont_dict, global_means, continent_map = load_imputation_dicts(imp_dir)
 
-    # 4. Build features
     print(f"[INFO]  Building features (model: {model_version})...")
     X = build_features(df, model_version, cy_dict, c_dict, cont_dict, global_means, continent_map)
     if verbose:
         print(f"[DEBUG] Feature matrix: {X.shape}")
 
-    # 5. Load models and predict
+    context = {}
+    if bioab_context:
+        reference_dir = Path(reference_dir)
+        print(f"[INFO]  Enabling Bio-ab contextual calibration from: {reference_dir}")
+        context = load_bioab_context(reference_dir)
+        if not context:
+            print("[WARN]  No Bio-ab reference tables were found; base probabilities will be used.")
+        if not 0 <= bioab_weight <= 1:
+            print("[ERROR] --bioab-weight must be between 0 and 1", file=sys.stderr)
+            sys.exit(1)
+
+    if new_agents and new_agent_threshold is not None and not 0 <= new_agent_threshold <= 1:
+        print("[ERROR] --new-agent-threshold must be between 0 and 1", file=sys.stderr)
+        sys.exit(1)
+
     model_subdir = os.path.join(models_dir, model_version)
     print(f"[INFO]  Loading models from: {model_subdir}")
     print(f"[INFO]  Predicting {len(ANTIBIOTICS)} antibiotics (threshold={threshold})...")
 
-    results = df[['sample_id', 'country', 'collection_year', 'isolation_source', 'host']].copy()
+    results = df[["sample_id", "country", "collection_year", "isolation_source", "host"]].copy()
+    if bioab_context:
+        results = add_bioab_profile_columns(df, results, reference_dir)
 
     for ab in ANTIBIOTICS:
-        model_path = os.path.join(model_subdir, f'{model_version}_{ab}.joblib')
+        model_path = os.path.join(model_subdir, f"{model_version}_{ab}.joblib")
         if not os.path.exists(model_path):
             print(f"[ERROR] Model not found: {model_path}", file=sys.stderr)
             sys.exit(1)
         model = joblib.load(model_path)
-        proba = model.predict_proba(X)[:, 1]
-        results[f'{ab}_prob'] = np.round(proba, 4)
-        results[f'{ab}_pred'] = (proba > threshold).astype(int)
-        results[f'{ab}_class'] = results[f'{ab}_pred'].map({1: 'R', 0: 'S'})
+        base_proba = model.predict_proba(X)[:, 1]
+        final_proba = base_proba.copy()
+        priors = np.full(len(df), np.nan)
+
+        if bioab_context and ab in BIOAB_SUPPORTED_CONTEXT_AB:
+            for i, (_, row) in enumerate(df.iterrows()):
+                prior = get_bioab_prior(row, ab, context)
+                if prior is not None and not np.isnan(prior):
+                    priors[i] = prior
+                    final_proba[i] = (1 - bioab_weight) * base_proba[i] + bioab_weight * prior
+
+        if bioab_context:
+            results[f"{ab}_base_prob"] = np.round(base_proba, 4)
+            results[f"{ab}_bioab_prior"] = np.round(priors, 4)
+        results[f"{ab}_prob"] = np.round(final_proba, 4)
+        results[f"{ab}_pred"] = (final_proba > threshold).astype(int)
+        results[f"{ab}_class"] = results[f"{ab}_pred"].map({1: "R", 0: "S"})
         if verbose:
-            r_rate = (proba > threshold).mean() * 100
-            print(f"[DEBUG]   {ab:25s}: {r_rate:.1f}% resistant")
+            r_rate = (final_proba > threshold).mean() * 100
+            context_note = " + Bio-ab" if bioab_context and ab in BIOAB_SUPPORTED_CONTEXT_AB else ""
+            print(f"[DEBUG]   {ab:25s}: {r_rate:.1f}% resistant{context_note}")
 
-    # 6. MDR/XDR classification
+    if new_agents:
+        nat = threshold if new_agent_threshold is None else new_agent_threshold
+        print(f"[INFO]  Adding exploratory new/secondary agent rule outputs (threshold={nat})...")
+        results = add_new_agent_columns(df, results, nat)
+
     if add_mdr:
-        results['n_resistant'] = results[[f'{ab}_pred' for ab in ANTIBIOTICS]].sum(axis=1)
-        results['mdr_class'] = results.apply(lambda r: mdr_classify(r, threshold), axis=1)
+        results["n_resistant"] = results[[f"{ab}_pred" for ab in ANTIBIOTICS]].sum(axis=1)
+        results["mdr_class"] = results.apply(lambda r: mdr_classify(r, threshold), axis=1)
 
-    # 7. Save output
     results.to_csv(output_path, index=False)
     print(f"[INFO]  Saved predictions: {output_path} ({len(results)} rows, {len(results.columns)} columns)")
 
-    # 8. Summary
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print(f"  PREDICTION SUMMARY  |  Model: {model_version}  |  n={len(results)}")
-    print("="*60)
+    if bioab_context:
+        print(f"  Bio-ab context: ON | weight={bioab_weight}")
+    print("=" * 60)
     print(f"  {'Antibiotic':<28} {'Abbr':<6} {'R%':>6}")
-    print("  " + "-"*42)
+    print("  " + "-" * 42)
     for ab, abbr in zip(ANTIBIOTICS, AB_DISPLAY):
-        r_rate = results[f'{ab}_pred'].mean() * 100
-        bar = '█' * int(r_rate / 5)
+        r_rate = results[f"{ab}_pred"].mean() * 100
+        bar = "█" * int(r_rate / 5)
         print(f"  {ab:<28} {abbr:<6} {r_rate:>5.1f}%  {bar}")
+
+    if new_agents:
+        print("\n  Exploratory New/Secondary Agents (rule-based, not trained models):")
+        for agent in NEW_AGENT_ORDER:
+            meta = NEW_AGENT_META[agent]
+            col = f"{agent}_rule_pred"
+            r_rate = results[col].mean() * 100
+            print(f"    {agent:<25} {meta['abbr']:<8} elevated-risk {r_rate:>5.1f}%")
 
     if add_mdr:
         print("\n  MDR/XDR Classification (ECDC/CDC 2012):")
-        for cat in ['Non-MDR', 'MDR', 'XDR', 'PDR']:
-            n = (results['mdr_class'] == cat).sum()
+        for cat in ["Non-MDR", "MDR", "XDR", "PDR"]:
+            n = (results["mdr_class"] == cat).sum()
             pct = n / len(results) * 100
             print(f"    {cat:<10}: {n:>4} ({pct:.1f}%)")
-    print("="*60)
-
+    print("=" * 60)
     return results
 
 
-# ── CLI entry point ────────────────────────────────────────────────────────────
-
 def main():
     parser = argparse.ArgumentParser(
-        description='A. baumannii AMR Prediction Tool v{} | 鲍曼不动杆菌耐药性预测工具'.format(VERSION),
+        description=f"A. baumannii AMR Prediction Tool v{VERSION} | 鲍曼不动杆菌耐药性预测工具",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
-Examples / 示例:
-  # Basic prediction with v2_imputed (recommended)
-  python predict_amr_cli.py --input sample_input.csv --output predictions.csv
+Examples:
+  python predict_amr.py --input sample_input.csv --output predictions.csv
+  python predict_amr.py --input sample_with_genomics.csv --output predictions_bioab.csv --bioab-context
+  python predict_amr.py --input sample_new_agents.csv --output predictions_new_agents.csv --bioab-context --new-agents
+  python predict_amr.py --input data.csv --model v2_meta --threshold 0.6
 
-  # Use v2_meta model with custom threshold
-  python predict_amr_cli.py --input data.csv --model v2_meta --threshold 0.6
+Required input CSV columns:
+  country, collection_year, isolation_source, host
 
-  # Specify custom models directory
-  python predict_amr_cli.py --input data.csv --models-dir /path/to/models
+Optional Bio-ab contextual columns:
+  carbapenemase_genotype  e.g. OXA-23, OXA-23+NDM, OXA-24, OXA-58, No_acquired_CP
+  bioab_gene_state        e.g. G0-G5; if absent, inferred from genotype/gene columns
+  bioab_state             e.g. S0, S1, S2, S4, S5, S6, S8, OXA24_only, OXA58_only
+  gene columns            e.g. blaOXA_23, blaNDM, blaOXA_24, blaOXA_58, with 0/1 values
 
-  # Verbose output without MDR classification
-  python predict_amr_cli.py --input data.csv --no-mdr --verbose
+Optional new/secondary-agent marker columns:
+  tetB, tet39, tetX, adeB, adeJ, adeH, armA, rmtB, pmrA_mut, pmrB_mut, lpxA, lpxC, lpxD, blaPER, blaADC
 
-Required input CSV columns / 必需列:
-  country           : Country name (e.g., China, USA, Thailand)
-  collection_year   : Year of isolation (e.g., 2022)
-  isolation_source  : Clinical source (e.g., blood, respiratory, urine)
-  host              : Host type (e.g., human, environment)
-
-Optional input CSV columns / 可选列:
-  sample_id         : Sample identifier (auto-generated if absent)
-  genome_quality    : 'Good' or other (default: Good)
-  gc_content        : GC content % (default: 39.0)
-  genome_length     : Assembly length in bp (default: 4000000)
-  contigs           : Number of contigs (default: 100)
-
-MDR/XDR Definitions (ECDC/CDC 2012) / 耐药分类定义:
-  Non-MDR : Resistant to <3 antibiotic classes
-  MDR     : Resistant to ≥3 antibiotic classes
-  XDR     : Resistant to ≥8/10 antibiotics (≤2 susceptible)
-  PDR     : Resistant to all 10 antibiotics
-        """
+Bio-ab context is an optional post-model calibration layer. New-agent outputs are
+rule-based risk estimates and do not retrain or replace the supplied XGBoost models.
+        """,
     )
-    parser.add_argument('--input',  '-i', required=True,
-                        help='Input CSV file path / 输入CSV文件路径')
-    parser.add_argument('--output', '-o', default=None,
-                        help='Output CSV file path / 输出CSV文件路径 (default: predictions_<timestamp>.csv)')
-    parser.add_argument('--model',  '-m', default='v2_imputed',
-                        choices=['v2_imputed', 'v2_meta'],
-                        help='Model version / 模型版本 (default: v2_imputed)')
-    parser.add_argument('--models-dir', default='./models',
-                        help='Directory containing model files / 模型目录 (default: ./models)')
-    parser.add_argument('--threshold', '-t', type=float, default=0.5,
-                        help='Resistance probability threshold / 耐药判定阈值 (default: 0.5)')
-    parser.add_argument('--no-mdr', action='store_true',
-                        help='Skip MDR/XDR classification / 不输出MDR/XDR分类')
-    parser.add_argument('--verbose', '-v', action='store_true',
-                        help='Verbose output / 详细输出')
-    parser.add_argument('--version', action='version', version=f'%(prog)s {VERSION}')
-
+    parser.add_argument("--input", "-i", required=True, help="Input CSV file path")
+    parser.add_argument("--output", "-o", default=None, help="Output CSV file path")
+    parser.add_argument("--model", "-m", default="v2_imputed", choices=["v2_imputed", "v2_meta"], help="Model version")
+    parser.add_argument("--models-dir", default="./models", help="Directory containing model files")
+    parser.add_argument("--threshold", "-t", type=float, default=0.5, help="Resistance probability threshold")
+    parser.add_argument("--no-mdr", action="store_true", help="Skip MDR/XDR classification")
+    parser.add_argument("--bioab-context", action="store_true", help="Apply optional Bio-ab contextual calibration for supported antibiotics")
+    parser.add_argument("--bioab-weight", type=float, default=0.25, help="Weight for Bio-ab contextual prior, 0-1; default 0.25")
+    parser.add_argument("--new-agents", action="store_true", help="Append exploratory rule-based outputs for newer/secondary agents")
+    parser.add_argument("--new-agent-threshold", type=float, default=None, help="Threshold for new-agent elevated-risk flags; default uses --threshold")
+    parser.add_argument("--reference-dir", default="./reference", help="Bio-ab reference table directory")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     args = parser.parse_args()
 
-    # Set default output path
     if args.output is None:
-        ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-        args.output = f'predictions_{ts}.csv'
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        args.output = f"predictions_{ts}.csv"
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  A. baumannii AMR Prediction Tool v{VERSION}")
-    print(f"  鲍曼不动杆菌耐药性预测工具")
-    print(f"{'='*60}")
-    print(f"  Input:      {args.input}")
-    print(f"  Output:     {args.output}")
-    print(f"  Model:      {args.model}")
-    print(f"  Models dir: {args.models_dir}")
-    print(f"  Threshold:  {args.threshold}")
-    print(f"  MDR class:  {'Yes' if not args.no_mdr else 'No'}")
-    print(f"{'='*60}\n")
+    print("  鲍曼不动杆菌耐药性预测工具")
+    print(f"{'=' * 60}")
+    print(f"  Input:        {args.input}")
+    print(f"  Output:       {args.output}")
+    print(f"  Model:        {args.model}")
+    print(f"  Models dir:   {args.models_dir}")
+    print(f"  Threshold:    {args.threshold}")
+    print(f"  MDR class:    {'Yes' if not args.no_mdr else 'No'}")
+    print(f"  Bio-ab layer: {'Yes' if args.bioab_context else 'No'}")
+    print(f"  New agents:   {'Yes' if args.new_agents else 'No'}")
+    print(f"{'=' * 60}\n")
 
     run_prediction(
         input_path=args.input,
@@ -405,9 +790,14 @@ MDR/XDR Definitions (ECDC/CDC 2012) / 耐药分类定义:
         model_version=args.model,
         threshold=args.threshold,
         add_mdr=not args.no_mdr,
-        verbose=args.verbose
+        verbose=args.verbose,
+        bioab_context=args.bioab_context,
+        bioab_weight=args.bioab_weight,
+        reference_dir=args.reference_dir,
+        new_agents=args.new_agents,
+        new_agent_threshold=args.new_agent_threshold,
     )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

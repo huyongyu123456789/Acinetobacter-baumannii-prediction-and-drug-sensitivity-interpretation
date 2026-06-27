@@ -15,6 +15,27 @@ REQUIRED_FILES = [
     "predict_amr.py",
     "sample_input.csv",
     "requirements.txt",
+    "sample_with_genomics.csv",
+    "sample_new_agents.csv",
+    "reference/bioab_gene_state_rs_rates.tsv",
+    "reference/bioab_state_stratified_rs_rates.tsv",
+    "reference/bioab_genotype_risk_summary.tsv",
+    "reference/bioab_phase5_classification_results.tsv",
+    "reference/bioab_shap_top_features.tsv",
+    "reference/new_agent_rule_priors.tsv",
+    "docs/NEW_AGENT_EXTENSION.md",
+    "run_new_agents.sh",
+    "run_new_agents.ps1",
+    ".github/workflows/database-monitor.yml",
+    "run_daily_monitor.ps1",
+    "run_daily_monitor.sh",
+    "run_monthly_update_review.sh",
+    "run_monthly_update_review.ps1",
+    "run_weekly_summary.sh",
+    "run_weekly_summary.ps1",
+    "docs/DATABASE_MONITORING.md",
+    "configs/database_monitor_config.json",
+    "monitor_databases.py",
     "models/v2_imputed/imputation_dicts.pkl",
     "models/v2_imputed/v2_imputed_ciprofloxacin.joblib",
     "models/v2_imputed/v2_imputed_ceftazidime.joblib",
@@ -65,14 +86,17 @@ def check_files() -> bool:
 
 
 def check_syntax() -> bool:
-    target = ROOT / "predict_amr.py"
-    try:
-        py_compile.compile(str(target), doraise=True)
-    except Exception as exc:
-        print(f"Syntax predict_amr.py: FAIL ({exc})")
-        return False
-    print("Syntax predict_amr.py: OK")
-    return True
+    ok = True
+    for script in ["predict_amr.py", "monitor_databases.py"]:
+        target = ROOT / script
+        try:
+            py_compile.compile(str(target), doraise=True)
+        except Exception as exc:
+            print(f"Syntax {script}: FAIL ({exc})")
+            ok = False
+        else:
+            print(f"Syntax {script}: OK")
+    return ok
 
 
 def main() -> int:
@@ -85,6 +109,10 @@ def main() -> int:
     if all(checks):
         print("Verification result: PASS")
         print("You can run: python predict_amr.py --input sample_input.csv --output sample_predictions.csv")
+        print("New-agent demo: python predict_amr.py --input sample_new_agents.csv --output sample_new_agent_predictions.csv --bioab-context --new-agents")
+        print("Database monitor demo: python monitor_databases.py --mode daily --no-network")
+        print("Weekly summary demo: python monitor_databases.py --mode weekly --no-network")
+        print("Monthly review demo: python monitor_databases.py --mode monthly --no-network")
         return 0
     print("Verification result: INCOMPLETE")
     print("Install missing packages with: pip install -r requirements.txt")

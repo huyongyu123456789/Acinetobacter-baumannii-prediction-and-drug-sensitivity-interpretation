@@ -1,0 +1,9 @@
+agent	abbr	class	source	bioab_n	bioab_R_rate	baseline_rule_risk	notes
+cefiderocol	FDC	Siderophore cephalosporin	rule_only_no_training_label	NA	NA	0.22	Exploratory reserve-agent risk estimate; no Bio-ab AST label in package
+sulbactam_durlobactam	SUL_DUR	Sulbactam + durlobactam	rule_only_no_training_label	NA	NA	0.05	Exploratory estimate; MBL markers strongly increase risk flag
+tigecycline	TGC	Glycylcycline	Bio-ab secondary AST prior	353	4.5%	0.045	Secondary Bio-ab coverage; not trained model
+minocycline	MIN	Tetracycline	Bio-ab secondary AST prior	174	59.2%	0.592	Secondary Bio-ab coverage; not trained model
+colistin	COL	Polymyxin	Bio-ab secondary AST prior	180	15.0%	0.15	Secondary Bio-ab coverage; lpx/pmr/mcr markers override upward
+cefepime	FEP	Fourth-generation cephalosporin	Bio-ab secondary AST prior	247	84.6%	0.846	Secondary Bio-ab coverage; not trained model
+eravacycline	ERV	Fluorocycline	rule_only_no_training_label	NA	NA	0.15	Exploratory tetracycline-class risk estimate; no Bio-ab AST label in package
+plazomicin	PLZ	Next-generation aminoglycoside	rule_only_no_training_label	NA	NA	0.3	Exploratory aminoglycoside-class risk estimate; armA/rmt markers override upward

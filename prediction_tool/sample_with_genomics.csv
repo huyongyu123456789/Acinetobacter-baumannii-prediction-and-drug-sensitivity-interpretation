@@ -1,0 +1,6 @@
+sample_id,country,collection_year,isolation_source,host,carbapenemase_genotype,bioab_gene_state,bioab_state,blaOXA_23,blaNDM,blaOXA_24,blaOXA_58,gyrA,APH3,AAC6_Ib,qacE_delta1
+BIOAB_001,China,2024,blood,human,OXA-23+NDM,G3,S6,1,1,0,0,1,1,1,1
+BIOAB_002,USA,2022,respiratory,human,OXA-23,G1,S1,1,0,0,0,1,0,1,0
+BIOAB_003,Germany,2021,urine,human,No_acquired_CP,G0,S0,0,0,0,0,0,0,0,0
+BIOAB_004,Thailand,2023,wound,human,OXA-58,G5,OXA58_only,0,0,0,1,1,0,0,0
+BIOAB_005,India,2024,blood,human,OXA-24,G4,OXA24_only,0,0,1,0,1,1,1,1

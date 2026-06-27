@@ -1,0 +1,180 @@
+{
+  "monitor_version": "1.4.0",
+  "organism": "Acinetobacter baumannii",
+  "default_timeout_seconds": 30,
+  "max_bytes_for_hash": 2000000,
+  "sources": [
+    {
+      "name": "BV_BRC_Abaumannii_Genomes",
+      "kind": "http_json_or_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://www.bv-brc.org/api/genome/?and(eq(genus,Acinetobacter),eq(species,baumannii))&select(genome_id,genome_name,completion_date,public)&limit(25)&sort(-completion_date)",
+      "metric_key": "bvbrc_genome_record_sample_count",
+      "metric_role": "abaumannii_genome_sample_count",
+      "metric_from": "json_record_count_sample",
+      "description": "BV-BRC A. baumannii genome assemblies and isolate metadata. This endpoint is monitored daily by signature and sample record count."
+    },
+    {
+      "name": "BV_BRC_Abaumannii_AMR_Phenotypes",
+      "kind": "http_json_or_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://www.bv-brc.org/api/antibiotics/?and(eq(genus,Acinetobacter),eq(species,baumannii))&select(genome_id,antibiotic,resistant_phenotype,measurement,testing_standard)&limit(25)&sort(-completion_date)",
+      "metric_key": "bvbrc_ast_record_sample_count",
+      "metric_role": "ast_phenotype_sample_count",
+      "metric_from": "json_record_count_sample",
+      "description": "BV-BRC laboratory-derived AMR phenotype record monitor. Endpoint syntax may need adjustment if BV-BRC changes API fields."
+    },
+    {
+      "name": "NCBI_Assembly_Abaumannii",
+      "kind": "ncbi_esearch_count",
+      "enabled": true,
+      "required": true,
+      "monitor_cadence": "daily",
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=assembly&term=Acinetobacter%20baumannii%5BOrganism%5D&retmode=json&retmax=0",
+      "metric_key": "ncbi_abaumannii_assembly_count",
+      "metric_role": "abaumannii_genome_count",
+      "description": "NCBI Assembly count for A. baumannii; primary daily proxy for newly available public genome accessions."
+    },
+    {
+      "name": "NCBI_BioSample_Abaumannii_AST_Proxy",
+      "kind": "ncbi_esearch_count",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=biosample&term=Acinetobacter%20baumannii%5BOrganism%5D%20AND%20%28antimicrobial%20OR%20antibiotic%20OR%20resistance%20OR%20AST%20OR%20susceptibility%29&retmode=json&retmax=0",
+      "metric_key": "ncbi_abaumannii_ast_biosample_proxy_count",
+      "metric_role": "ast_phenotype_count",
+      "description": "NCBI BioSample proxy count for A. baumannii records with AMR/AST-related metadata terms. This is a screening proxy and requires downstream phenotype validation."
+    },
+    {
+      "name": "NCBI_Pathogen_Isolates_Browser",
+      "kind": "http_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://www.ncbi.nlm.nih.gov/pathogens/isolates/",
+      "description": "NCBI Pathogen Detection / Isolates Browser availability and page-change monitor for source metadata, AMR genotype/phenotype context, and SNP-cluster status."
+    },
+    {
+      "name": "CARD_Latest_Data",
+      "kind": "card_latest_zip",
+      "enabled": true,
+      "required": true,
+      "monitor_cadence": "daily",
+      "url": "https://card.mcmaster.ca/latest/data",
+      "max_bytes_for_hash": 60000000,
+      "metric_key": "card_aro_count",
+      "metric_role": "card_amr_gene_count",
+      "description": "CARD latest data bundle for AMR genes, resistance mechanisms, models, and antibiotic-gene associations. Changes trigger manual AMR ontology review."
+    },
+    {
+      "name": "CARD_Latest_Variants",
+      "kind": "http_download_pointer",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://card.mcmaster.ca/latest/variants",
+      "description": "CARD variants/resistomes/prevalence bundle pointer, monitored by signature."
+    },
+    {
+      "name": "PubMLST_Abaumannii_Pasteur_profiles",
+      "kind": "http_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://rest.pubmlst.org/db/pubmlst_abaumannii_seqdef/schemes/1/profiles_csv",
+      "metric_key": "pubmlst_pasteur_profile_count",
+      "metric_role": "pubmlst_profile_count",
+      "metric_from": "line_count_minus_header",
+      "description": "PubMLST A. baumannii Pasteur profile count and signature for ST assignment/verification."
+    },
+    {
+      "name": "PubMLST_Abaumannii_Oxford_profiles",
+      "kind": "http_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://rest.pubmlst.org/db/pubmlst_abaumannii_seqdef/schemes/2/profiles_csv",
+      "metric_key": "pubmlst_oxford_profile_count",
+      "metric_role": "pubmlst_profile_count",
+      "metric_from": "line_count_minus_header",
+      "description": "PubMLST A. baumannii Oxford-like profile count and signature where available. WARN does not fail the run."
+    },
+    {
+      "name": "AMRFinderPlus_Local",
+      "kind": "local_command",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "command": [
+        "amrfinder",
+        "-V"
+      ],
+      "update_command": [
+        "amrfinder",
+        "-u"
+      ],
+      "description": "Local AMRFinderPlus software/database version. Optional database update is available with --update-amrfinder but is not run by default."
+    },
+    {
+      "name": "AMRFinderPlus_GitHub_Wiki",
+      "kind": "http_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://github.com/ncbi/amr/wiki",
+      "description": "AMRFinderPlus documentation/release information page monitor."
+    },
+    {
+      "name": "BacWGSTdb",
+      "kind": "http_text",
+      "enabled": true,
+      "required": false,
+      "monitor_cadence": "daily",
+      "url": "https://bacdb.cn/BacWGSTdb/",
+      "description": "BacWGSTdb page/interface status monitor for WGS typing, source tracking, and lineage comparison resources."
+    }
+  ],
+  "cadence_policy": {
+    "daily_monitoring": [
+      "NCBI",
+      "BV-BRC",
+      "CARD latest",
+      "PubMLST profiles",
+      "AMRFinderPlus version",
+      "BacWGSTdb status"
+    ],
+    "weekly_summary": [
+      "new A. baumannii genome count",
+      "new AST phenotype proxy count",
+      "new PubMLST profile/ST count",
+      "CARD/AMRFinderPlus change status"
+    ],
+    "monthly_or_triggered_model_update": "Stage manual model-update review only when thresholds are met or CARD/AMRFinderPlus changes. Never replace model binaries automatically."
+  },
+  "update_policy": {
+    "auto_retrain": false,
+    "auto_replace_models": false,
+    "default_action_when_changed": "write_update_queue_and_report",
+    "trigger_thresholds": {
+      "new_abaumannii_genomes": 100,
+      "new_ast_phenotype_records": 30,
+      "trigger_on_card_change": true,
+      "trigger_on_amrfinderplus_change": true
+    },
+    "manual_review_required_for": [
+      "phenotype cleaning rules",
+      "breakpoint changes",
+      "species recoding",
+      "MLST scheme/profile changes",
+      "CARD ontology/model changes",
+      "AMRFinderPlus database update",
+      "new feature table",
+      "new model binaries"
+    ]
+  }
+}
